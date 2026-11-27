@@ -1,0 +1,21 @@
+import { serializeProject, deserializeProject } from '../../../core/project'
+import { buildExport } from '../../../core/export'
+import { importGrid, importAsepriteSheet } from '../../../core/sheet-import'
+import { remapDocument } from '../../../core/recolor'
+import { setLocale } from '../../../shared/i18n'
+import { importGodot } from '../../../core/godot-import'
+
+self.onmessage = (event: MessageEvent) => {
+  const { id, action, args } = event.data
+  setLocale(event.data.locale === 'en' ? 'en' : 'zh-CN')
+  try {
+    const result = action === 'encode' ? serializeProject(args.doc) :
+      action === 'decode' ? deserializeProject(args.bytes) :
+      action === 'grid' ? importGrid(args.source, args.grid) :
+      action === 'aseprite' ? importAsepriteSheet(args.source, args.json) :
+      action === 'godot' ? importGodot(args.bundle) :
+      action === 'recolor' ? (() => { remapDocument(args.doc, args.frames); return args.doc })() :
+      buildExport(args.doc, args.settings, args.context, (stage, progress) => self.postMessage({ id, stage, progress }))
+    self.postMessage({ id, result })
+  } catch (error) { self.postMessage({ id, error: error instanceof Error ? error.message : String(error) }) }
+}

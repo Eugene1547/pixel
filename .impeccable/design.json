@@ -1,0 +1,1883 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T13:10:37Z",
+  "title": "Design System: Desktop pixel editor",
+  "extensions": {
+    "colorMeta": {
+      "shell": {
+        "role": "neutral",
+        "displayName": "Window Charcoal",
+        "source": "src/renderer/src/styles.css :root --shell",
+        "tonalRamp": [
+          "oklch(15% 0.00196 264.44)",
+          "oklch(25% 0.00430 264.44)",
+          "oklch(35% 0.00665 264.44)",
+          "oklch(45% 0.00782 264.44)",
+          "oklch(55% 0.00782 264.44)",
+          "oklch(68% 0.00665 264.44)",
+          "oklch(82% 0.00430 264.44)",
+          "oklch(95% 0.00117 264.44)"
+        ]
+      },
+      "workspace": {
+        "role": "neutral",
+        "displayName": "Canvas Charcoal",
+        "source": "src/renderer/src/styles.css :root --workspace",
+        "tonalRamp": [
+          "oklch(15% 0.00161 258.36)",
+          "oklch(25% 0.00354 258.36)",
+          "oklch(35% 0.00548 258.36)",
+          "oklch(45% 0.00645 258.36)",
+          "oklch(55% 0.00645 258.36)",
+          "oklch(68% 0.00548 258.36)",
+          "oklch(82% 0.00354 258.36)",
+          "oklch(95% 0.00097 258.36)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel Gray",
+        "source": "src/renderer/src/styles.css :root --panel",
+        "tonalRamp": [
+          "oklch(15% 0.00191 264.46)",
+          "oklch(25% 0.00420 264.46)",
+          "oklch(35% 0.00649 264.46)",
+          "oklch(45% 0.00764 264.46)",
+          "oklch(55% 0.00764 264.46)",
+          "oklch(68% 0.00649 264.46)",
+          "oklch(82% 0.00420 264.46)",
+          "oklch(95% 0.00115 264.46)"
+        ]
+      },
+      "panel-deep": {
+        "role": "neutral",
+        "displayName": "Inset Gray",
+        "source": "src/renderer/src/styles.css :root --panel-deep",
+        "tonalRamp": [
+          "oklch(15% 0.00199 264.43)",
+          "oklch(25% 0.00438 264.43)",
+          "oklch(35% 0.00678 264.43)",
+          "oklch(45% 0.00797 264.43)",
+          "oklch(55% 0.00797 264.43)",
+          "oklch(68% 0.00678 264.43)",
+          "oklch(82% 0.00438 264.43)",
+          "oklch(95% 0.00120 264.43)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Structural Gray",
+        "source": "src/renderer/src/styles.css :root --border",
+        "tonalRamp": [
+          "oklch(15% 0.00230 260.72)",
+          "oklch(25% 0.00506 260.72)",
+          "oklch(35% 0.00783 260.72)",
+          "oklch(45% 0.00921 260.72)",
+          "oklch(55% 0.00921 260.72)",
+          "oklch(68% 0.00783 260.72)",
+          "oklch(82% 0.00506 260.72)",
+          "oklch(95% 0.00138 260.72)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Clear Text",
+        "source": "src/renderer/src/styles.css :root --text",
+        "tonalRamp": [
+          "oklch(15% 0.00073 264.54)",
+          "oklch(25% 0.00160 264.54)",
+          "oklch(35% 0.00248 264.54)",
+          "oklch(45% 0.00291 264.54)",
+          "oklch(55% 0.00291 264.54)",
+          "oklch(68% 0.00248 264.54)",
+          "oklch(82% 0.00160 264.54)",
+          "oklch(95% 0.00044 264.54)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Quiet Text",
+        "source": "src/renderer/src/styles.css :root --muted",
+        "tonalRamp": [
+          "oklch(15% 0.00231 264.51)",
+          "oklch(25% 0.00507 264.51)",
+          "oklch(35% 0.00784 264.51)",
+          "oklch(45% 0.00922 264.51)",
+          "oklch(55% 0.00922 264.51)",
+          "oklch(68% 0.00784 264.51)",
+          "oklch(82% 0.00507 264.51)",
+          "oklch(95% 0.00138 264.51)"
+        ]
+      },
+      "gold": {
+        "role": "primary",
+        "displayName": "Muted Action Blue (Legacy Gold Name)",
+        "source": "src/renderer/src/styles.css :root --gold",
+        "tonalRamp": [
+          "oklch(15% 0.00950 236.73)",
+          "oklch(25% 0.02090 236.73)",
+          "oklch(35% 0.03230 236.73)",
+          "oklch(45% 0.03800 236.73)",
+          "oklch(55% 0.03800 236.73)",
+          "oklch(68% 0.03230 236.73)",
+          "oklch(82% 0.02090 236.73)",
+          "oklch(95% 0.00570 236.73)"
+        ]
+      },
+      "gold-text": {
+        "role": "primary",
+        "displayName": "Ink on Action Blue",
+        "source": "src/renderer/src/styles.css :root --gold-text",
+        "tonalRamp": [
+          "oklch(15% 0.00490 239.14)",
+          "oklch(25% 0.01078 239.14)",
+          "oklch(35% 0.01666 239.14)",
+          "oklch(45% 0.01960 239.14)",
+          "oklch(55% 0.01960 239.14)",
+          "oklch(68% 0.01666 239.14)",
+          "oklch(82% 0.01078 239.14)",
+          "oklch(95% 0.00294 239.14)"
+        ]
+      },
+      "blue": {
+        "role": "primary",
+        "displayName": "Pale Focus Blue",
+        "source": "src/renderer/src/styles.css :root --blue",
+        "tonalRamp": [
+          "oklch(15% 0.01141 236.91)",
+          "oklch(25% 0.02510 236.91)",
+          "oklch(35% 0.03879 236.91)",
+          "oklch(45% 0.04563 236.91)",
+          "oklch(55% 0.04563 236.91)",
+          "oklch(68% 0.03879 236.91)",
+          "oklch(82% 0.02510 236.91)",
+          "oklch(95% 0.00684 236.91)"
+        ]
+      },
+      "selected": {
+        "role": "primary",
+        "displayName": "Muted Selection Fill",
+        "source": "src/renderer/src/styles.css :root --selected",
+        "tonalRamp": [
+          "oklch(15% 0.00613 243.89)",
+          "oklch(25% 0.01349 243.89)",
+          "oklch(35% 0.02085 243.89)",
+          "oklch(45% 0.02453 243.89)",
+          "oklch(55% 0.02453 243.89)",
+          "oklch(68% 0.02085 243.89)",
+          "oklch(82% 0.01349 243.89)",
+          "oklch(95% 0.00368 243.89)"
+        ]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Error Coral",
+        "source": "src/renderer/src/styles.css :root --danger",
+        "tonalRamp": [
+          "oklch(15% 0.02123 25.41)",
+          "oklch(25% 0.04670 25.41)",
+          "oklch(35% 0.07217 25.41)",
+          "oklch(45% 0.08491 25.41)",
+          "oklch(55% 0.08491 25.41)",
+          "oklch(68% 0.07217 25.41)",
+          "oklch(82% 0.04670 25.41)",
+          "oklch(95% 0.01274 25.41)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover Gray",
+        "source": "src/renderer/src/styles.css :root --hover",
+        "tonalRamp": [
+          "oklch(15% 0.00236 260.72)",
+          "oklch(25% 0.00519 260.72)",
+          "oklch(35% 0.00802 260.72)",
+          "oklch(45% 0.00943 260.72)",
+          "oklch(55% 0.00943 260.72)",
+          "oklch(68% 0.00802 260.72)",
+          "oklch(82% 0.00519 260.72)",
+          "oklch(95% 0.00142 260.72)"
+        ]
+      },
+      "pressed": {
+        "role": "neutral",
+        "displayName": "Pressed Gray",
+        "source": "src/renderer/src/styles.css :root --pressed",
+        "tonalRamp": [
+          "oklch(15% 0.00318 261.75)",
+          "oklch(25% 0.00699 261.75)",
+          "oklch(35% 0.01080 261.75)",
+          "oklch(45% 0.01271 261.75)",
+          "oklch(55% 0.01271 261.75)",
+          "oklch(68% 0.01080 261.75)",
+          "oklch(82% 0.00699 261.75)",
+          "oklch(95% 0.00191 261.75)"
+        ]
+      },
+      "checker-base": {
+        "role": "neutral",
+        "displayName": "Dark Checker Base",
+        "source": "src/renderer/src/styles.css :root --checker-base; src/renderer/src/components/CanvasView.tsx computed checker",
+        "tonalRamp": [
+          "oklch(15% 0.00201 255.55)",
+          "oklch(25% 0.00442 255.55)",
+          "oklch(35% 0.00683 255.55)",
+          "oklch(45% 0.00803 255.55)",
+          "oklch(55% 0.00803 255.55)",
+          "oklch(68% 0.00683 255.55)",
+          "oklch(82% 0.00442 255.55)",
+          "oklch(95% 0.00121 255.55)"
+        ]
+      },
+      "checker-raised": {
+        "role": "neutral",
+        "displayName": "Dark Checker Raised",
+        "source": "src/renderer/src/styles.css :root --checker-raised; src/renderer/src/components/CanvasView.tsx computed checker",
+        "tonalRamp": [
+          "oklch(15% 0.00233 260.72)",
+          "oklch(25% 0.00514 260.72)",
+          "oklch(35% 0.00794 260.72)",
+          "oklch(45% 0.00934 260.72)",
+          "oklch(55% 0.00934 260.72)",
+          "oklch(68% 0.00794 260.72)",
+          "oklch(82% 0.00514 260.72)",
+          "oklch(95% 0.00140 260.72)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Chrome Divider",
+        "source": "src/renderer/src/styles.css :root --edge",
+        "tonalRamp": [
+          "oklch(15% 0.00151 271.13)",
+          "oklch(25% 0.00332 271.13)",
+          "oklch(35% 0.00514 271.13)",
+          "oklch(45% 0.00604 271.13)",
+          "oklch(55% 0.00604 271.13)",
+          "oklch(68% 0.00514 271.13)",
+          "oklch(82% 0.00332 271.13)",
+          "oklch(95% 0.00091 271.13)"
+        ]
+      },
+      "scrollbar": {
+        "role": "neutral",
+        "displayName": "Scrollbar Thumb",
+        "source": "src/renderer/src/styles.css :root --scrollbar",
+        "tonalRamp": [
+          "oklch(15% 0.00341 264.44)",
+          "oklch(25% 0.00749 264.44)",
+          "oklch(35% 0.01158 264.44)",
+          "oklch(45% 0.01362 264.44)",
+          "oklch(55% 0.01362 264.44)",
+          "oklch(68% 0.01158 264.44)",
+          "oklch(82% 0.00749 264.44)",
+          "oklch(95% 0.00204 264.44)"
+        ]
+      },
+      "scrollbar-hover": {
+        "role": "neutral",
+        "displayName": "Scrollbar Hover",
+        "source": "src/renderer/src/styles.css :root --scrollbar-hover",
+        "tonalRamp": [
+          "oklch(15% 0.00374 262.35)",
+          "oklch(25% 0.00823 262.35)",
+          "oklch(35% 0.01272 262.35)",
+          "oklch(45% 0.01496 262.35)",
+          "oklch(55% 0.01496 262.35)",
+          "oklch(68% 0.01272 262.35)",
+          "oklch(82% 0.00823 262.35)",
+          "oklch(95% 0.00224 262.35)"
+        ]
+      },
+      "canvas-edge": {
+        "role": "neutral",
+        "displayName": "Canvas Boundary and Saved Dot",
+        "source": "src/renderer/src/styles.css :root --canvas-edge; src/renderer/src/components/CanvasView.tsx boundary",
+        "tonalRamp": [
+          "oklch(15% 0.00328 264.47)",
+          "oklch(25% 0.00721 264.47)",
+          "oklch(35% 0.01115 264.47)",
+          "oklch(45% 0.01312 264.47)",
+          "oklch(55% 0.01312 264.47)",
+          "oklch(68% 0.01115 264.47)",
+          "oklch(82% 0.00721 264.47)",
+          "oklch(95% 0.00197 264.47)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Action Blue Hover",
+        "source": "src/renderer/src/styles.css :root --primary-hover",
+        "tonalRamp": [
+          "oklch(15% 0.00823 236.46)",
+          "oklch(25% 0.01811 236.46)",
+          "oklch(35% 0.02799 236.46)",
+          "oklch(45% 0.03292 236.46)",
+          "oklch(55% 0.03292 236.46)",
+          "oklch(68% 0.02799 236.46)",
+          "oklch(82% 0.01811 236.46)",
+          "oklch(95% 0.00494 236.46)"
+        ]
+      },
+      "export-bg": {
+        "role": "neutral",
+        "displayName": "Neutral Export Fill",
+        "source": "src/renderer/src/styles.css :root --export-bg",
+        "tonalRamp": [
+          "oklch(15% 0.00289 258.37)",
+          "oklch(25% 0.00635 258.37)",
+          "oklch(35% 0.00982 258.37)",
+          "oklch(45% 0.01155 258.37)",
+          "oklch(55% 0.01155 258.37)",
+          "oklch(68% 0.00982 258.37)",
+          "oklch(82% 0.00635 258.37)",
+          "oklch(95% 0.00173 258.37)"
+        ]
+      },
+      "export-border": {
+        "role": "neutral",
+        "displayName": "Export Border",
+        "source": "src/renderer/src/styles.css :root --export-border",
+        "tonalRamp": [
+          "oklch(15% 0.00356 259.82)",
+          "oklch(25% 0.00784 259.82)",
+          "oklch(35% 0.01211 259.82)",
+          "oklch(45% 0.01425 259.82)",
+          "oklch(55% 0.01425 259.82)",
+          "oklch(68% 0.01211 259.82)",
+          "oklch(82% 0.00784 259.82)",
+          "oklch(95% 0.00214 259.82)"
+        ]
+      },
+      "export-hover": {
+        "role": "neutral",
+        "displayName": "Export Hover Fill",
+        "source": "src/renderer/src/styles.css :root --export-hover",
+        "tonalRamp": [
+          "oklch(15% 0.00384 255.59)",
+          "oklch(25% 0.00844 255.59)",
+          "oklch(35% 0.01304 255.59)",
+          "oklch(45% 0.01535 255.59)",
+          "oklch(55% 0.01535 255.59)",
+          "oklch(68% 0.01304 255.59)",
+          "oklch(82% 0.00844 255.59)",
+          "oklch(95% 0.00230 255.59)"
+        ]
+      },
+      "export-hover-border": {
+        "role": "neutral",
+        "displayName": "Export Hover Border",
+        "source": "src/renderer/src/styles.css :root --export-hover-border",
+        "tonalRamp": [
+          "oklch(15% 0.00520 258.37)",
+          "oklch(25% 0.01143 258.37)",
+          "oklch(35% 0.01767 258.37)",
+          "oklch(45% 0.02079 258.37)",
+          "oklch(55% 0.02079 258.37)",
+          "oklch(68% 0.01767 258.37)",
+          "oklch(82% 0.01143 258.37)",
+          "oklch(95% 0.00312 258.37)"
+        ]
+      },
+      "active-text": {
+        "role": "primary",
+        "displayName": "Active Control and Cel Ink",
+        "source": "src/renderer/src/styles.css :root --active-text; ::selection and .cel.active",
+        "tonalRamp": [
+          "oklch(15% 0.00252 238.51)",
+          "oklch(25% 0.00554 238.51)",
+          "oklch(35% 0.00856 238.51)",
+          "oklch(45% 0.01007 238.51)",
+          "oklch(55% 0.01007 238.51)",
+          "oklch(68% 0.00856 238.51)",
+          "oklch(82% 0.00554 238.51)",
+          "oklch(95% 0.00151 238.51)"
+        ]
+      },
+      "rail-active": {
+        "role": "primary",
+        "displayName": "Selected Tool Fill",
+        "source": "src/renderer/src/styles.css :root --rail-active",
+        "tonalRamp": [
+          "oklch(15% 0.00384 255.59)",
+          "oklch(25% 0.00844 255.59)",
+          "oklch(35% 0.01304 255.59)",
+          "oklch(45% 0.01535 255.59)",
+          "oklch(55% 0.01535 255.59)",
+          "oklch(68% 0.01304 255.59)",
+          "oklch(82% 0.00844 255.59)",
+          "oklch(95% 0.00230 255.59)"
+        ]
+      },
+      "rail-active-border": {
+        "role": "primary",
+        "displayName": "Selected Tool Border",
+        "source": "src/renderer/src/styles.css :root --rail-active-border",
+        "tonalRamp": [
+          "oklch(15% 0.00576 254.98)",
+          "oklch(25% 0.01268 254.98)",
+          "oklch(35% 0.01960 254.98)",
+          "oklch(45% 0.02306 254.98)",
+          "oklch(55% 0.02306 254.98)",
+          "oklch(68% 0.01960 254.98)",
+          "oklch(82% 0.01268 254.98)",
+          "oklch(95% 0.00346 254.98)"
+        ]
+      },
+      "swatch-border": {
+        "role": "neutral",
+        "displayName": "Dark Swatch Edge",
+        "source": "src/renderer/src/styles.css :root --swatch-border",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "row-border": {
+        "role": "neutral",
+        "displayName": "Layer Row Divider",
+        "source": "src/renderer/src/styles.css :root --row-border",
+        "tonalRamp": [
+          "oklch(15% 0.00240 260.72)",
+          "oklch(25% 0.00527 260.72)",
+          "oklch(35% 0.00815 260.72)",
+          "oklch(45% 0.00959 260.72)",
+          "oklch(55% 0.00959 260.72)",
+          "oklch(68% 0.00815 260.72)",
+          "oklch(82% 0.00527 260.72)",
+          "oklch(95% 0.00144 260.72)"
+        ]
+      },
+      "selected-text": {
+        "role": "primary",
+        "displayName": "Selected Column Ink",
+        "source": "src/renderer/src/styles.css :root --selected-text",
+        "tonalRamp": [
+          "oklch(15% 0.00361 238.03)",
+          "oklch(25% 0.00795 238.03)",
+          "oklch(35% 0.01229 238.03)",
+          "oklch(45% 0.01446 238.03)",
+          "oklch(55% 0.01446 238.03)",
+          "oklch(68% 0.01229 238.03)",
+          "oklch(82% 0.00795 238.03)",
+          "oklch(95% 0.00217 238.03)"
+        ]
+      },
+      "frame-active-bg": {
+        "role": "primary",
+        "displayName": "Current Frame Band",
+        "source": "src/renderer/src/styles.css :root --frame-active-bg",
+        "tonalRamp": [
+          "oklch(15% 0.01073 240.33)",
+          "oklch(25% 0.02362 240.33)",
+          "oklch(35% 0.03650 240.33)",
+          "oklch(45% 0.04294 240.33)",
+          "oklch(55% 0.04294 240.33)",
+          "oklch(68% 0.03650 240.33)",
+          "oklch(82% 0.02362 240.33)",
+          "oklch(95% 0.00644 240.33)"
+        ]
+      },
+      "frame-active-text": {
+        "role": "primary",
+        "displayName": "Current Frame Ink",
+        "source": "src/renderer/src/styles.css :root --frame-active-text",
+        "tonalRamp": [
+          "oklch(15% 0.00147 239.82)",
+          "oklch(25% 0.00323 239.82)",
+          "oklch(35% 0.00499 239.82)",
+          "oklch(45% 0.00587 239.82)",
+          "oklch(55% 0.00587 239.82)",
+          "oklch(68% 0.00499 239.82)",
+          "oklch(82% 0.00323 239.82)",
+          "oklch(95% 0.00088 239.82)"
+        ]
+      },
+      "field-text": {
+        "role": "neutral",
+        "displayName": "Field and File Label Ink",
+        "source": "src/renderer/src/styles.css :root --field-text",
+        "tonalRamp": [
+          "oklch(15% 0.00192 260.73)",
+          "oklch(25% 0.00423 260.73)",
+          "oklch(35% 0.00654 260.73)",
+          "oklch(45% 0.00769 260.73)",
+          "oklch(55% 0.00769 260.73)",
+          "oklch(68% 0.00654 260.73)",
+          "oklch(82% 0.00423 260.73)",
+          "oklch(95% 0.00115 260.73)"
+        ]
+      },
+      "help-text": {
+        "role": "semantic",
+        "displayName": "Godot Guidance Green",
+        "source": "src/renderer/src/styles.css :root --help-text",
+        "tonalRamp": [
+          "oklch(15% 0.00921 135.04)",
+          "oklch(25% 0.02027 135.04)",
+          "oklch(35% 0.03133 135.04)",
+          "oklch(45% 0.03686 135.04)",
+          "oklch(55% 0.03686 135.04)",
+          "oklch(68% 0.03133 135.04)",
+          "oklch(82% 0.02027 135.04)",
+          "oklch(95% 0.00553 135.04)"
+        ]
+      },
+      "floating-border": {
+        "role": "neutral",
+        "displayName": "Floating Selection Border",
+        "source": "src/renderer/src/styles.css :root --floating-border",
+        "tonalRamp": [
+          "oklch(15% 0.00485 256.33)",
+          "oklch(25% 0.01068 256.33)",
+          "oklch(35% 0.01650 256.33)",
+          "oklch(45% 0.01941 256.33)",
+          "oklch(55% 0.01941 256.33)",
+          "oklch(68% 0.01650 256.33)",
+          "oklch(82% 0.01068 256.33)",
+          "oklch(95% 0.00291 256.33)"
+        ]
+      },
+      "menu-border": {
+        "role": "neutral",
+        "displayName": "Menu Border",
+        "source": "src/renderer/src/styles.css :root --menu-border",
+        "tonalRamp": [
+          "oklch(15% 0.00388 262.34)",
+          "oklch(25% 0.00853 262.34)",
+          "oklch(35% 0.01318 262.34)",
+          "oklch(45% 0.01550 262.34)",
+          "oklch(55% 0.01550 262.34)",
+          "oklch(68% 0.01318 262.34)",
+          "oklch(82% 0.00853 262.34)",
+          "oklch(95% 0.00233 262.34)"
+        ]
+      },
+      "modal-border": {
+        "role": "neutral",
+        "displayName": "Modal Border",
+        "source": "src/renderer/src/styles.css :root --modal-border",
+        "tonalRamp": [
+          "oklch(15% 0.00384 262.34)",
+          "oklch(25% 0.00844 262.34)",
+          "oklch(35% 0.01304 262.34)",
+          "oklch(45% 0.01534 262.34)",
+          "oklch(55% 0.01534 262.34)",
+          "oklch(68% 0.01304 262.34)",
+          "oklch(82% 0.00844 262.34)",
+          "oklch(95% 0.00230 262.34)"
+        ]
+      },
+      "toast-bg": {
+        "role": "neutral",
+        "displayName": "Notice Fill",
+        "source": "src/renderer/src/styles.css :root --toast-bg",
+        "tonalRamp": [
+          "oklch(15% 0.00346 256.77)",
+          "oklch(25% 0.00761 256.77)",
+          "oklch(35% 0.01177 256.77)",
+          "oklch(45% 0.01384 256.77)",
+          "oklch(55% 0.01384 256.77)",
+          "oklch(68% 0.01177 256.77)",
+          "oklch(82% 0.00761 256.77)",
+          "oklch(95% 0.00208 256.77)"
+        ]
+      },
+      "toast-border": {
+        "role": "neutral",
+        "displayName": "Notice and Task Border",
+        "source": "src/renderer/src/styles.css :root --toast-border",
+        "tonalRamp": [
+          "oklch(15% 0.00501 253.43)",
+          "oklch(25% 0.01102 253.43)",
+          "oklch(35% 0.01703 253.43)",
+          "oklch(45% 0.02004 253.43)",
+          "oklch(55% 0.02004 253.43)",
+          "oklch(68% 0.01703 253.43)",
+          "oklch(82% 0.01102 253.43)",
+          "oklch(95% 0.00301 253.43)"
+        ]
+      },
+      "error-bg": {
+        "role": "semantic",
+        "displayName": "Error Notice Fill",
+        "source": "src/renderer/src/styles.css :root --error-bg",
+        "tonalRamp": [
+          "oklch(15% 0.00734 5.38)",
+          "oklch(25% 0.01615 5.38)",
+          "oklch(35% 0.02496 5.38)",
+          "oklch(45% 0.02936 5.38)",
+          "oklch(55% 0.02936 5.38)",
+          "oklch(68% 0.02496 5.38)",
+          "oklch(82% 0.01615 5.38)",
+          "oklch(95% 0.00440 5.38)"
+        ]
+      },
+      "error-border": {
+        "role": "semantic",
+        "displayName": "Error Notice Border",
+        "source": "src/renderer/src/styles.css :root --error-border",
+        "tonalRamp": [
+          "oklch(15% 0.01467 19.13)",
+          "oklch(25% 0.03228 19.13)",
+          "oklch(35% 0.04989 19.13)",
+          "oklch(45% 0.05870 19.13)",
+          "oklch(55% 0.05870 19.13)",
+          "oklch(68% 0.04989 19.13)",
+          "oklch(82% 0.03228 19.13)",
+          "oklch(95% 0.00880 19.13)"
+        ]
+      },
+      "canvas-grid": {
+        "role": "neutral",
+        "displayName": "Dark Pixel Grid",
+        "source": "src/renderer/src/styles.css :root --canvas-grid; src/renderer/src/components/CanvasView.tsx grid",
+        "tonalRamp": [
+          "oklch(15% 0.00166 258.37)",
+          "oklch(25% 0.00365 258.37)",
+          "oklch(35% 0.00564 258.37)",
+          "oklch(45% 0.00663 258.37)",
+          "oklch(55% 0.00663 258.37)",
+          "oklch(68% 0.00564 258.37)",
+          "oklch(82% 0.00365 258.37)",
+          "oklch(95% 0.00099 258.37)"
+        ]
+      },
+      "canvas-mark": {
+        "role": "primary",
+        "displayName": "Dark Selection and Brush Mark",
+        "source": "src/renderer/src/styles.css :root --canvas-mark; src/renderer/src/components/CanvasView.tsx marks",
+        "tonalRamp": [
+          "oklch(15% 0.00252 238.51)",
+          "oklch(25% 0.00554 238.51)",
+          "oklch(35% 0.00856 238.51)",
+          "oklch(45% 0.01007 238.51)",
+          "oklch(55% 0.01007 238.51)",
+          "oklch(68% 0.00856 238.51)",
+          "oklch(82% 0.00554 238.51)",
+          "oklch(95% 0.00151 238.51)"
+        ]
+      },
+      "light-shell": {
+        "role": "neutral",
+        "displayName": "Light Window Gray",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --shell",
+        "tonalRamp": [
+          "oklch(15% 0.00072 264.54)",
+          "oklch(25% 0.00159 264.54)",
+          "oklch(35% 0.00246 264.54)",
+          "oklch(45% 0.00290 264.54)",
+          "oklch(55% 0.00290 264.54)",
+          "oklch(68% 0.00246 264.54)",
+          "oklch(82% 0.00159 264.54)",
+          "oklch(95% 0.00043 264.54)"
+        ]
+      },
+      "light-workspace": {
+        "role": "neutral",
+        "displayName": "Light Canvas Recess",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --workspace",
+        "tonalRamp": [
+          "oklch(15% 0.00131 247.88)",
+          "oklch(25% 0.00288 247.88)",
+          "oklch(35% 0.00446 247.88)",
+          "oklch(45% 0.00525 247.88)",
+          "oklch(55% 0.00525 247.88)",
+          "oklch(68% 0.00446 247.88)",
+          "oklch(82% 0.00288 247.88)",
+          "oklch(95% 0.00079 247.88)"
+        ]
+      },
+      "light-panel": {
+        "role": "neutral",
+        "displayName": "Light Panel",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --panel",
+        "tonalRamp": [
+          "oklch(15% 0.00033 286.38)",
+          "oklch(25% 0.00073 286.38)",
+          "oklch(35% 0.00113 286.38)",
+          "oklch(45% 0.00132 286.38)",
+          "oklch(55% 0.00132 286.38)",
+          "oklch(68% 0.00113 286.38)",
+          "oklch(82% 0.00073 286.38)",
+          "oklch(95% 0.00020 286.38)"
+        ]
+      },
+      "light-panel-deep": {
+        "role": "neutral",
+        "displayName": "Light Inset White",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --panel-deep",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "light-border": {
+        "role": "neutral",
+        "displayName": "Light Structural Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --border",
+        "tonalRamp": [
+          "oklch(15% 0.00283 256.71)",
+          "oklch(25% 0.00623 256.71)",
+          "oklch(35% 0.00963 256.71)",
+          "oklch(45% 0.01133 256.71)",
+          "oklch(55% 0.01133 256.71)",
+          "oklch(68% 0.00963 256.71)",
+          "oklch(82% 0.00623 256.71)",
+          "oklch(95% 0.00170 256.71)"
+        ]
+      },
+      "light-text": {
+        "role": "neutral",
+        "displayName": "Light Main Ink",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --text",
+        "tonalRamp": [
+          "oklch(15% 0.00368 256.79)",
+          "oklch(25% 0.00811 256.79)",
+          "oklch(35% 0.01253 256.79)",
+          "oklch(45% 0.01474 256.79)",
+          "oklch(55% 0.01474 256.79)",
+          "oklch(68% 0.01253 256.79)",
+          "oklch(82% 0.00811 256.79)",
+          "oklch(95% 0.00221 256.79)"
+        ]
+      },
+      "light-muted": {
+        "role": "neutral",
+        "displayName": "Light Supporting Ink",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --muted",
+        "tonalRamp": [
+          "oklch(15% 0.00425 254.70)",
+          "oklch(25% 0.00936 254.70)",
+          "oklch(35% 0.01446 254.70)",
+          "oklch(45% 0.01702 254.70)",
+          "oklch(55% 0.01702 254.70)",
+          "oklch(68% 0.01446 254.70)",
+          "oklch(82% 0.00936 254.70)",
+          "oklch(95% 0.00255 254.70)"
+        ]
+      },
+      "light-gold": {
+        "role": "primary",
+        "displayName": "Light Action Blue (Legacy Gold Name)",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --gold",
+        "tonalRamp": [
+          "oklch(15% 0.01445 239.84)",
+          "oklch(25% 0.03180 239.84)",
+          "oklch(35% 0.04914 239.84)",
+          "oklch(45% 0.05781 239.84)",
+          "oklch(55% 0.05781 239.84)",
+          "oklch(68% 0.04914 239.84)",
+          "oklch(82% 0.03180 239.84)",
+          "oklch(95% 0.00867 239.84)"
+        ]
+      },
+      "light-gold-text": {
+        "role": "primary",
+        "displayName": "Light Action White Ink",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --gold-text",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "light-blue": {
+        "role": "primary",
+        "displayName": "Light Focus Blue",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --blue",
+        "tonalRamp": [
+          "oklch(15% 0.01610 238.45)",
+          "oklch(25% 0.03542 238.45)",
+          "oklch(35% 0.05474 238.45)",
+          "oklch(45% 0.06440 238.45)",
+          "oklch(55% 0.06440 238.45)",
+          "oklch(68% 0.05474 238.45)",
+          "oklch(82% 0.03542 238.45)",
+          "oklch(95% 0.00966 238.45)"
+        ]
+      },
+      "light-selected": {
+        "role": "primary",
+        "displayName": "Light Selection Fill",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --selected",
+        "tonalRamp": [
+          "oklch(15% 0.00362 238.03)",
+          "oklch(25% 0.00797 238.03)",
+          "oklch(35% 0.01232 238.03)",
+          "oklch(45% 0.01449 238.03)",
+          "oklch(55% 0.01449 238.03)",
+          "oklch(68% 0.01232 238.03)",
+          "oklch(82% 0.00797 238.03)",
+          "oklch(95% 0.00217 238.03)"
+        ]
+      },
+      "light-danger": {
+        "role": "semantic",
+        "displayName": "Light Error Red",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --danger",
+        "tonalRamp": [
+          "oklch(15% 0.03427 26.79)",
+          "oklch(25% 0.07539 26.79)",
+          "oklch(35% 0.11652 26.79)",
+          "oklch(45% 0.13708 26.79)",
+          "oklch(55% 0.13708 26.79)",
+          "oklch(68% 0.11652 26.79)",
+          "oklch(82% 0.07539 26.79)",
+          "oklch(95% 0.02056 26.79)"
+        ]
+      },
+      "light-hover": {
+        "role": "neutral",
+        "displayName": "Light Hover Gray",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --hover",
+        "tonalRamp": [
+          "oklch(15% 0.00158 255.48)",
+          "oklch(25% 0.00348 255.48)",
+          "oklch(35% 0.00538 255.48)",
+          "oklch(45% 0.00633 255.48)",
+          "oklch(55% 0.00633 255.48)",
+          "oklch(68% 0.00538 255.48)",
+          "oklch(82% 0.00348 255.48)",
+          "oklch(95% 0.00095 255.48)"
+        ]
+      },
+      "light-pressed": {
+        "role": "neutral",
+        "displayName": "Light Pressed Gray",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --pressed",
+        "tonalRamp": [
+          "oklch(15% 0.00248 252.82)",
+          "oklch(25% 0.00545 252.82)",
+          "oklch(35% 0.00842 252.82)",
+          "oklch(45% 0.00991 252.82)",
+          "oklch(55% 0.00991 252.82)",
+          "oklch(68% 0.00842 252.82)",
+          "oklch(82% 0.00545 252.82)",
+          "oklch(95% 0.00149 252.82)"
+        ]
+      },
+      "light-checker-base": {
+        "role": "neutral",
+        "displayName": "Light Checker Base",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --checker-base; src/renderer/src/components/CanvasView.tsx computed checker",
+        "tonalRamp": [
+          "oklch(15% 0.00043 247.84)",
+          "oklch(25% 0.00094 247.84)",
+          "oklch(35% 0.00146 247.84)",
+          "oklch(45% 0.00171 247.84)",
+          "oklch(55% 0.00171 247.84)",
+          "oklch(68% 0.00146 247.84)",
+          "oklch(82% 0.00094 247.84)",
+          "oklch(95% 0.00026 247.84)"
+        ]
+      },
+      "light-checker-raised": {
+        "role": "neutral",
+        "displayName": "Light Checker Raised",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --checker-raised; src/renderer/src/components/CanvasView.tsx computed checker",
+        "tonalRamp": [
+          "oklch(15% 0.00130 247.88)",
+          "oklch(25% 0.00287 247.88)",
+          "oklch(35% 0.00443 247.88)",
+          "oklch(45% 0.00521 247.88)",
+          "oklch(55% 0.00521 247.88)",
+          "oklch(68% 0.00443 247.88)",
+          "oklch(82% 0.00287 247.88)",
+          "oklch(95% 0.00078 247.88)"
+        ]
+      },
+      "light-edge": {
+        "role": "neutral",
+        "displayName": "Light Chrome Divider",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --edge",
+        "tonalRamp": [
+          "oklch(15% 0.00329 255.52)",
+          "oklch(25% 0.00724 255.52)",
+          "oklch(35% 0.01119 255.52)",
+          "oklch(45% 0.01316 255.52)",
+          "oklch(55% 0.01316 255.52)",
+          "oklch(68% 0.01119 255.52)",
+          "oklch(82% 0.00724 255.52)",
+          "oklch(95% 0.00197 255.52)"
+        ]
+      },
+      "light-scrollbar": {
+        "role": "neutral",
+        "displayName": "Light Scrollbar Thumb",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --scrollbar",
+        "tonalRamp": [
+          "oklch(15% 0.00432 253.95)",
+          "oklch(25% 0.00950 253.95)",
+          "oklch(35% 0.01469 253.95)",
+          "oklch(45% 0.01728 253.95)",
+          "oklch(55% 0.01728 253.95)",
+          "oklch(68% 0.01469 253.95)",
+          "oklch(82% 0.00950 253.95)",
+          "oklch(95% 0.00259 253.95)"
+        ]
+      },
+      "light-scrollbar-hover": {
+        "role": "neutral",
+        "displayName": "Light Scrollbar Hover",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --scrollbar-hover",
+        "tonalRamp": [
+          "oklch(15% 0.00547 252.98)",
+          "oklch(25% 0.01204 252.98)",
+          "oklch(35% 0.01861 252.98)",
+          "oklch(45% 0.02189 252.98)",
+          "oklch(55% 0.02189 252.98)",
+          "oklch(68% 0.01861 252.98)",
+          "oklch(82% 0.01204 252.98)",
+          "oklch(95% 0.00328 252.98)"
+        ]
+      },
+      "light-canvas-edge": {
+        "role": "neutral",
+        "displayName": "Light Canvas Boundary and Saved Dot",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --canvas-edge; src/renderer/src/components/CanvasView.tsx boundary",
+        "tonalRamp": [
+          "oklch(15% 0.00559 250.51)",
+          "oklch(25% 0.01229 250.51)",
+          "oklch(35% 0.01899 250.51)",
+          "oklch(45% 0.02234 250.51)",
+          "oklch(55% 0.02234 250.51)",
+          "oklch(68% 0.01899 250.51)",
+          "oklch(82% 0.01229 250.51)",
+          "oklch(95% 0.00335 250.51)"
+        ]
+      },
+      "light-primary-hover": {
+        "role": "primary",
+        "displayName": "Light Action Hover",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --primary-hover",
+        "tonalRamp": [
+          "oklch(15% 0.01379 239.45)",
+          "oklch(25% 0.03034 239.45)",
+          "oklch(35% 0.04690 239.45)",
+          "oklch(45% 0.05517 239.45)",
+          "oklch(55% 0.05517 239.45)",
+          "oklch(68% 0.04690 239.45)",
+          "oklch(82% 0.03034 239.45)",
+          "oklch(95% 0.00828 239.45)"
+        ]
+      },
+      "light-export-bg": {
+        "role": "neutral",
+        "displayName": "Light Neutral Export Fill",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --export-bg",
+        "tonalRamp": [
+          "oklch(15% 0.00218 247.92)",
+          "oklch(25% 0.00479 247.92)",
+          "oklch(35% 0.00740 247.92)",
+          "oklch(45% 0.00871 247.92)",
+          "oklch(55% 0.00871 247.92)",
+          "oklch(68% 0.00740 247.92)",
+          "oklch(82% 0.00479 247.92)",
+          "oklch(95% 0.00131 247.92)"
+        ]
+      },
+      "light-export-border": {
+        "role": "neutral",
+        "displayName": "Light Export Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --export-border",
+        "tonalRamp": [
+          "oklch(15% 0.00486 250.65)",
+          "oklch(25% 0.01069 250.65)",
+          "oklch(35% 0.01652 250.65)",
+          "oklch(45% 0.01943 250.65)",
+          "oklch(55% 0.01943 250.65)",
+          "oklch(68% 0.01652 250.65)",
+          "oklch(82% 0.01069 250.65)",
+          "oklch(95% 0.00292 250.65)"
+        ]
+      },
+      "light-export-hover": {
+        "role": "neutral",
+        "displayName": "Light Export Hover Fill",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --export-hover",
+        "tonalRamp": [
+          "oklch(15% 0.00396 248.01)",
+          "oklch(25% 0.00872 248.01)",
+          "oklch(35% 0.01348 248.01)",
+          "oklch(45% 0.01586 248.01)",
+          "oklch(55% 0.01586 248.01)",
+          "oklch(68% 0.01348 248.01)",
+          "oklch(82% 0.00872 248.01)",
+          "oklch(95% 0.00238 248.01)"
+        ]
+      },
+      "light-export-hover-border": {
+        "role": "neutral",
+        "displayName": "Light Export Hover Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --export-hover-border",
+        "tonalRamp": [
+          "oklch(15% 0.00724 246.52)",
+          "oklch(25% 0.01593 246.52)",
+          "oklch(35% 0.02462 246.52)",
+          "oklch(45% 0.02896 246.52)",
+          "oklch(55% 0.02896 246.52)",
+          "oklch(68% 0.02462 246.52)",
+          "oklch(82% 0.01593 246.52)",
+          "oklch(95% 0.00434 246.52)"
+        ]
+      },
+      "light-active-text": {
+        "role": "primary",
+        "displayName": "Light Active Control and Cel Ink",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --active-text; ::selection and .cel.active",
+        "tonalRamp": [
+          "oklch(15% 0.00833 237.38)",
+          "oklch(25% 0.01833 237.38)",
+          "oklch(35% 0.02833 237.38)",
+          "oklch(45% 0.03334 237.38)",
+          "oklch(55% 0.03334 237.38)",
+          "oklch(68% 0.02833 237.38)",
+          "oklch(82% 0.01833 237.38)",
+          "oklch(95% 0.00500 237.38)"
+        ]
+      },
+      "light-rail-active": {
+        "role": "primary",
+        "displayName": "Light Selected Tool Fill",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --rail-active",
+        "tonalRamp": [
+          "oklch(15% 0.00362 238.03)",
+          "oklch(25% 0.00797 238.03)",
+          "oklch(35% 0.01232 238.03)",
+          "oklch(45% 0.01449 238.03)",
+          "oklch(55% 0.01449 238.03)",
+          "oklch(68% 0.01232 238.03)",
+          "oklch(82% 0.00797 238.03)",
+          "oklch(95% 0.00217 238.03)"
+        ]
+      },
+      "light-rail-active-border": {
+        "role": "primary",
+        "displayName": "Light Selected Tool Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --rail-active-border",
+        "tonalRamp": [
+          "oklch(15% 0.00775 241.82)",
+          "oklch(25% 0.01705 241.82)",
+          "oklch(35% 0.02635 241.82)",
+          "oklch(45% 0.03100 241.82)",
+          "oklch(55% 0.03100 241.82)",
+          "oklch(68% 0.02635 241.82)",
+          "oklch(82% 0.01705 241.82)",
+          "oklch(95% 0.00465 241.82)"
+        ]
+      },
+      "light-swatch-border": {
+        "role": "neutral",
+        "displayName": "Light Swatch Edge",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --swatch-border",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "light-row-border": {
+        "role": "neutral",
+        "displayName": "Light Layer Row Divider",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --row-border",
+        "tonalRamp": [
+          "oklch(15% 0.00203 253.86)",
+          "oklch(25% 0.00446 253.86)",
+          "oklch(35% 0.00689 253.86)",
+          "oklch(45% 0.00811 253.86)",
+          "oklch(55% 0.00811 253.86)",
+          "oklch(68% 0.00689 253.86)",
+          "oklch(82% 0.00446 253.86)",
+          "oklch(95% 0.00122 253.86)"
+        ]
+      },
+      "light-selected-text": {
+        "role": "primary",
+        "displayName": "Light Selected Column Ink",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --selected-text",
+        "tonalRamp": [
+          "oklch(15% 0.01006 239.78)",
+          "oklch(25% 0.02213 239.78)",
+          "oklch(35% 0.03419 239.78)",
+          "oklch(45% 0.04023 239.78)",
+          "oklch(55% 0.04023 239.78)",
+          "oklch(68% 0.03419 239.78)",
+          "oklch(82% 0.02213 239.78)",
+          "oklch(95% 0.00603 239.78)"
+        ]
+      },
+      "light-frame-active-bg": {
+        "role": "primary",
+        "displayName": "Light Current Frame Band",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --frame-active-bg",
+        "tonalRamp": [
+          "oklch(15% 0.01375 240.03)",
+          "oklch(25% 0.03024 240.03)",
+          "oklch(35% 0.04674 240.03)",
+          "oklch(45% 0.05498 240.03)",
+          "oklch(55% 0.05498 240.03)",
+          "oklch(68% 0.04674 240.03)",
+          "oklch(82% 0.03024 240.03)",
+          "oklch(95% 0.00825 240.03)"
+        ]
+      },
+      "light-frame-active-text": {
+        "role": "primary",
+        "displayName": "Light Current Frame White Ink",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --frame-active-text",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "light-field-text": {
+        "role": "neutral",
+        "displayName": "Light Field and File Label Ink",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --field-text",
+        "tonalRamp": [
+          "oklch(15% 0.00496 254.06)",
+          "oklch(25% 0.01091 254.06)",
+          "oklch(35% 0.01687 254.06)",
+          "oklch(45% 0.01984 254.06)",
+          "oklch(55% 0.01984 254.06)",
+          "oklch(68% 0.01687 254.06)",
+          "oklch(82% 0.01091 254.06)",
+          "oklch(95% 0.00298 254.06)"
+        ]
+      },
+      "light-help-text": {
+        "role": "semantic",
+        "displayName": "Light Godot Guidance Green",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --help-text",
+        "tonalRamp": [
+          "oklch(15% 0.01757 139.89)",
+          "oklch(25% 0.03866 139.89)",
+          "oklch(35% 0.05974 139.89)",
+          "oklch(45% 0.07029 139.89)",
+          "oklch(55% 0.07029 139.89)",
+          "oklch(68% 0.05974 139.89)",
+          "oklch(82% 0.03866 139.89)",
+          "oklch(95% 0.01054 139.89)"
+        ]
+      },
+      "light-floating-border": {
+        "role": "neutral",
+        "displayName": "Light Floating Selection Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --floating-border",
+        "tonalRamp": [
+          "oklch(15% 0.00675 246.36)",
+          "oklch(25% 0.01486 246.36)",
+          "oklch(35% 0.02297 246.36)",
+          "oklch(45% 0.02702 246.36)",
+          "oklch(55% 0.02702 246.36)",
+          "oklch(68% 0.02297 246.36)",
+          "oklch(82% 0.01486 246.36)",
+          "oklch(95% 0.00405 246.36)"
+        ]
+      },
+      "light-menu-border": {
+        "role": "neutral",
+        "displayName": "Light Menu Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --menu-border",
+        "tonalRamp": [
+          "oklch(15% 0.00442 250.90)",
+          "oklch(25% 0.00972 250.90)",
+          "oklch(35% 0.01503 250.90)",
+          "oklch(45% 0.01768 250.90)",
+          "oklch(55% 0.01768 250.90)",
+          "oklch(68% 0.01503 250.90)",
+          "oklch(82% 0.00972 250.90)",
+          "oklch(95% 0.00265 250.90)"
+        ]
+      },
+      "light-modal-border": {
+        "role": "neutral",
+        "displayName": "Light Modal Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --modal-border",
+        "tonalRamp": [
+          "oklch(15% 0.00489 250.65)",
+          "oklch(25% 0.01076 250.65)",
+          "oklch(35% 0.01663 250.65)",
+          "oklch(45% 0.01956 250.65)",
+          "oklch(55% 0.01956 250.65)",
+          "oklch(68% 0.01663 250.65)",
+          "oklch(82% 0.01076 250.65)",
+          "oklch(95% 0.00293 250.65)"
+        ]
+      },
+      "light-toast-bg": {
+        "role": "neutral",
+        "displayName": "Light Notice Fill",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --toast-bg",
+        "tonalRamp": [
+          "oklch(15% 0.00033 286.38)",
+          "oklch(25% 0.00073 286.38)",
+          "oklch(35% 0.00113 286.38)",
+          "oklch(45% 0.00132 286.38)",
+          "oklch(55% 0.00132 286.38)",
+          "oklch(68% 0.00113 286.38)",
+          "oklch(82% 0.00073 286.38)",
+          "oklch(95% 0.00020 286.38)"
+        ]
+      },
+      "light-toast-border": {
+        "role": "neutral",
+        "displayName": "Light Notice and Task Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --toast-border",
+        "tonalRamp": [
+          "oklch(15% 0.00448 250.91)",
+          "oklch(25% 0.00985 250.91)",
+          "oklch(35% 0.01522 250.91)",
+          "oklch(45% 0.01790 250.91)",
+          "oklch(55% 0.01790 250.91)",
+          "oklch(68% 0.01522 250.91)",
+          "oklch(82% 0.00985 250.91)",
+          "oklch(95% 0.00269 250.91)"
+        ]
+      },
+      "light-error-bg": {
+        "role": "semantic",
+        "displayName": "Light Error Notice Fill",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --error-bg",
+        "tonalRamp": [
+          "oklch(15% 0.00382 22.40)",
+          "oklch(25% 0.00840 22.40)",
+          "oklch(35% 0.01299 22.40)",
+          "oklch(45% 0.01528 22.40)",
+          "oklch(55% 0.01528 22.40)",
+          "oklch(68% 0.01299 22.40)",
+          "oklch(82% 0.00840 22.40)",
+          "oklch(95% 0.00229 22.40)"
+        ]
+      },
+      "light-error-border": {
+        "role": "semantic",
+        "displayName": "Light Error Notice Border",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --error-border",
+        "tonalRamp": [
+          "oklch(15% 0.01975 26.35)",
+          "oklch(25% 0.04345 26.35)",
+          "oklch(35% 0.06716 26.35)",
+          "oklch(45% 0.07901 26.35)",
+          "oklch(55% 0.07901 26.35)",
+          "oklch(68% 0.06716 26.35)",
+          "oklch(82% 0.04345 26.35)",
+          "oklch(95% 0.01185 26.35)"
+        ]
+      },
+      "light-canvas-grid": {
+        "role": "neutral",
+        "displayName": "Light Pixel Grid",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --canvas-grid; src/renderer/src/components/CanvasView.tsx grid",
+        "tonalRamp": [
+          "oklch(15% 0.00533 254.15)",
+          "oklch(25% 0.01172 254.15)",
+          "oklch(35% 0.01812 254.15)",
+          "oklch(45% 0.02131 254.15)",
+          "oklch(55% 0.02131 254.15)",
+          "oklch(68% 0.01812 254.15)",
+          "oklch(82% 0.01172 254.15)",
+          "oklch(95% 0.00320 254.15)"
+        ]
+      },
+      "light-canvas-mark": {
+        "role": "primary",
+        "displayName": "Light Selection and Brush Mark",
+        "source": "src/renderer/src/styles.css :root[data-theme=\"light\"] --canvas-mark; src/renderer/src/components/CanvasView.tsx marks",
+        "tonalRamp": [
+          "oklch(15% 0.00992 240.99)",
+          "oklch(25% 0.02183 240.99)",
+          "oklch(35% 0.03373 240.99)",
+          "oklch(45% 0.03968 240.99)",
+          "oklch(55% 0.03968 240.99)",
+          "oklch(68% 0.03373 240.99)",
+          "oklch(82% 0.02183 240.99)",
+          "oklch(95% 0.00595 240.99)"
+        ]
+      },
+      "transparent": {
+        "role": "neutral",
+        "displayName": "Transparent Rest",
+        "source": "src/renderer/src/styles.css button background/border; both appearances",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "color-well-border": {
+        "role": "neutral",
+        "displayName": "Shared Color-Well Border",
+        "source": "src/renderer/src/styles.css .rail-color and ::-webkit-color-swatch; shared literal",
+        "tonalRamp": [
+          "oklch(15% 0.00372 258.36)",
+          "oklch(25% 0.00818 258.36)",
+          "oklch(35% 0.01264 258.36)",
+          "oklch(45% 0.01488 258.36)",
+          "oklch(55% 0.01488 258.36)",
+          "oklch(68% 0.01264 258.36)",
+          "oklch(82% 0.00818 258.36)",
+          "oklch(95% 0.00223 258.36)"
+        ]
+      },
+      "preview-light": {
+        "role": "neutral",
+        "displayName": "Explicit Light Preview Background",
+        "source": "src/renderer/src/styles.css .light; independent of application theme",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "preview-dark": {
+        "role": "neutral",
+        "displayName": "Explicit Dark Preview Background",
+        "source": "src/renderer/src/styles.css .dark; independent of application theme",
+        "tonalRamp": [
+          "oklch(15% 0.00168 258.37)",
+          "oklch(25% 0.00369 258.37)",
+          "oklch(35% 0.00570 258.37)",
+          "oklch(45% 0.00670 258.37)",
+          "oklch(55% 0.00670 258.37)",
+          "oklch(68% 0.00570 258.37)",
+          "oklch(82% 0.00369 258.37)",
+          "oklch(95% 0.00101 258.37)"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Shared Modal and Task Scrim",
+        "source": "src/renderer/src/styles.css .modal-backdrop and .busy-overlay; shared literal",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(45% 0.00000 0.00)",
+          "oklch(55% 0.00000 0.00)",
+          "oklch(68% 0.00000 0.00)",
+          "oklch(82% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "UI Body",
+        "purpose": "Shared 12px operational text in both locales; no display-font role."
+      },
+      "action": {
+        "displayName": "Confirmation Action",
+        "purpose": "Semibold modal and floating-selection commits."
+      },
+      "menu": {
+        "displayName": "File-Menu Trigger",
+        "purpose": "Working application name in the file bar."
+      },
+      "export-action": {
+        "displayName": "Neutral Export Action",
+        "purpose": "Top-right export label overrides primary-action weight."
+      },
+      "title": {
+        "displayName": "Panel Title",
+        "purpose": "Palette/layer headings and preview summary."
+      },
+      "headline": {
+        "displayName": "Modal Heading",
+        "purpose": "Task-local dialog title, not a decorative display face."
+      },
+      "label": {
+        "displayName": "Compact Label",
+        "purpose": "Property fields, wand modes, layer names, HEX, filename tags, and current 中/EN locale button; theme is icon-only."
+      },
+      "tooltip": {
+        "displayName": "Control Tooltip",
+        "purpose": "Shared delayed control help with the shipped 11px type and 1.5 line height."
+      },
+      "helper": {
+        "displayName": "Panel Helper",
+        "purpose": "Local panel-note line height only."
+      },
+      "export-help": {
+        "displayName": "Export Guidance",
+        "purpose": "Local Godot-export guidance line height only."
+      },
+      "metadata": {
+        "displayName": "Metadata",
+        "purpose": "Status, timeline help, and short supporting context."
+      },
+      "frame-number": {
+        "displayName": "Frame Number",
+        "purpose": "Tabular frame header labels.",
+        "fontVariantNumeric": "tabular-nums"
+      },
+      "timing": {
+        "displayName": "Timing",
+        "purpose": "Tabular milliseconds and compact cel text.",
+        "fontVariantNumeric": "tabular-nums"
+      }
+    },
+    "shadows": [
+      {
+        "name": "control-tooltip",
+        "value": "0 3px 10px rgba(0,0,0,.22)",
+        "purpose": "styles.css .editor-tooltip; single temporary help panel, unchanged by theme."
+      },
+      {
+        "name": "floating-selection",
+        "value": "0 6px 20px #0006",
+        "purpose": "styles.css .floating-actions; temporary selection only, unchanged by theme."
+      },
+      {
+        "name": "file-menu",
+        "value": "0 10px 30px #0008",
+        "purpose": "styles.css .file-menu; unchanged by theme."
+      },
+      {
+        "name": "modal",
+        "value": "0 18px 60px #0008",
+        "purpose": "styles.css .modal; unchanged by theme."
+      },
+      {
+        "name": "toast",
+        "value": "0 8px 24px #0006",
+        "purpose": "styles.css .toast; normal/error notices, unchanged by theme."
+      },
+      {
+        "name": "task-card",
+        "value": "0 14px 50px #0005",
+        "purpose": "styles.css .busy-overlay > div; unchanged by theme."
+      }
+    ],
+    "motion": [
+      {
+        "name": "modal-entrance",
+        "value": "modal-appear 140ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "styles.css .modal and @keyframes modal-appear.",
+        "keyframes": {
+          "from": {
+            "clipPath": "inset(2% 0 0)"
+          },
+          "to": {
+            "clipPath": "inset(0)"
+          }
+        }
+      },
+      {
+        "name": "modal-reduced-motion",
+        "value": "none",
+        "purpose": "styles.css reduced-motion query disables modal entrance; tooltip reveal has its own suppression.",
+        "query": "(prefers-reduced-motion: reduce)"
+      },
+      {
+        "name": "tooltip-delay",
+        "value": "500ms",
+        "purpose": "common.tsx TooltipHost pointer dwell or focus-visible delay, unchanged by reduced motion."
+      },
+      {
+        "name": "tooltip-reveal",
+        "value": "tooltip-reveal 90ms cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "styles.css opacity-only ease-out reveal; no animated translation or scale.",
+        "keyframes": {
+          "from": { "opacity": 0.75 },
+          "to": { "opacity": 1 }
+        }
+      },
+      {
+        "name": "tooltip-reduced-motion",
+        "value": "none",
+        "purpose": "styles.css reduced-motion query disables tooltip animation, not its dwell delay.",
+        "query": "(prefers-reduced-motion: reduce)"
+      },
+      {
+        "name": "task-spinner",
+        "value": "spin 1s linear infinite",
+        "purpose": "styles.css .spinner; missing reduced-motion suppression is a gap, not recommended canon.",
+        "keyframes": {
+          "to": {
+            "transform": "rotate(360deg)"
+          }
+        },
+        "reducedMotionSuppressed": false
+      },
+      {
+        "name": "css-transitions",
+        "value": "none declared",
+        "purpose": "styles.css has immediate control-state changes and no transition declarations."
+      },
+      {
+        "name": "content-playback",
+        "value": "requestAnimationFrame",
+        "purpose": "App.tsx sprite playback follows stored document milliseconds, not decorative UI motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-width",
+        "value": "1150px",
+        "query": "(max-width: 1150px)",
+        "purpose": "styles.css; compress property/file/timeline gaps, hide optional subtle help, timeline summary, and document extension. Rails/preferences remain, in both locales/themes."
+      },
+      {
+        "name": "compact-height",
+        "value": "740px",
+        "query": "(max-height: 740px)",
+        "purpose": "styles.css; preview 100px, timeline body 166px, backdrop 22px, modal max-height calc(100dvh - 44px), conversion stage 225px."
+      }
+    ],
+    "focus": {
+      "outline": "2px solid var(--blue)",
+      "outlineOffset": "2px",
+      "summaryOutlineOffset": "-2px",
+      "fieldFocusBorder": "var(--blue)",
+      "hueOutlineOffset": "3px",
+      "purpose": "styles.css theme-aware outlines. common.tsx focusStart opens help with container focus and scrollTop 0; Shift+Tab from container or first control wraps to last, Tab from last wraps to first, Escape closes and restores prior focus."
+    },
+    "sourceEvidence": {
+      "artifact": "release/mac-arm64/像素工坊.app",
+      "rendererOutput": "out/renderer",
+      "packagedRendererParity": "Read app.asar without extraction to disk: out/renderer/assets/index-CS0OwxC0.css and index-CdlbUxus.js match the packaged entries byte-for-byte.",
+      "qualitativeChoice": "常规深色编辑器",
+      "documentChoice": "REFRESH; user previously explicitly authorized 重新生成规范, scoped to approved shipped changes.",
+      "authorizedExtension": "Icon-only current Moon/Sun, current 中/EN click toggles, inline 34px-bar wand modes/tolerance, shared delayed tooltips, and revised workspace keys. Preserve conventional neutral compact identity, paired tokens, named rules, resident HSV picker and bounded Godot opening.",
+      "componentTokenMigration": "language-select/light-language-select became language-control/light-language-control to match buttons; palette pairs and other incumbent primitive groups are preserved. Minimum width stays in specimen CSS, not fixed-width frontmatter.",
+      "authority": [
+        "PRODUCT.md",
+        ".impeccable/surfaces/src-renderer-src-app-tsx.md"
+      ],
+      "styleTruth": [
+        "src/renderer/src/styles.css",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/components/ColorPicker.tsx",
+        "src/renderer/src/components/common.tsx",
+        "src/renderer/src/components/Panels.tsx",
+        "src/renderer/src/components/CanvasView.tsx"
+      ],
+      "supportingSources": [
+        "src/renderer/src/preferences.ts",
+        "src/shared/i18n.ts",
+        "src/core/selection.ts",
+        "src/main/index.ts",
+        "src/renderer/src/components/Dialogs.tsx",
+        "src/renderer/src/store.ts",
+        "src/renderer/src/services.ts",
+        "src/core/godot-import.ts",
+        "src/main/godot-files.ts"
+      ],
+      "preferenceContract": "Defaults dark/zh-CN. preferences.ts immediately updates root data-theme/lang and translation locale, caches localStorage pixel-workshop.preferences, and serializes desktop IPC persistence to userData preferences.json. Main applies nativeTheme.themeSource, matching shell background, About text and custom menu labels. Theme and locale are independent; no system-theme option. Unknown external errors and OS-owned chrome are not promised to relocalize.",
+      "preferencePresentation": "App.tsx shows only current Moon or Sun, both 15px default-stroke Lucide icons. aria-label is 界面主题 / Theme; data-tooltip names current state and destination. Locale button shows current 中 / EN and click-toggles zh-CN/en, with destination tooltip and no select/icon. Both share min-width 28px, height 26px, padding 2px 5px and 11px type.",
+      "tooltipContract": {
+        "host": "One common.tsx TooltipHost portal in document.body with role=tooltip and temporary aria-describedby. IconButton uses data-tooltip instead of native title; targets also fall back to button aria-label. Disabled targets are ignored; focusin requires focus-visible.",
+        "geometry": "styles.css .editor-tooltip: fixed, z-index 1000, max-width 220px, padding 5px 8px, 1px var(--border) outline, radius 3px, var(--panel)/var(--text), 11px type and 1.5 line height, pointer-events none. Shadow and reveal belong to extensions.",
+        "placement": "Target-centered x clamped between 110 and window.innerWidth-110; 8px below target, or 8px above when box.bottom+48 exceeds viewport height. Positioning transforms are static.",
+        "dismissal": "Pointer/focus departure, pointerdown, Escape/Tab, captured scroll, resize and window blur hide it and clear the timer. Recent-file path title remains native; no claim of universal title removal.",
+        "alphaAndHelp": "Existing α transparency-lock action is unchanged and gets short Lock transparent pixels help. Bottom-right help uses CircleHelp. Lower-left color block and default bottom shortcut prose are removed."
+      },
+      "wandContract": {
+        "controls": "Panels.tsx keeps Contiguous/Color range aria-pressed mode buttons, integer 0-255 tolerance and current-layer checkbox inline in the existing 34px property bar. Mode min-height 24px and 2px gap; selected fill var(--selected), ink var(--text), border var(--blue). Tolerance reuses 48px/min-height 24px property field. store.ts samples current layer when checked, current frame composite otherwise; changing options recomputes the remembered seed selection.",
+        "selection": "core/selection.ts compares visible RGBA; contiguous uses four-neighbor connectivity, color range scans matching pixels. Selection carries a cropped mask; CanvasView.tsx renders true pixel edges and holes using existing canvas-mark, 1.5px stroke and [4,4] dashes. Artwork/test colors are not chrome primitives."
+      },
+      "keyboardContract": "Space toggles playback after canvas or button focus, without repeat activation when no floating content is pending, and expands timeline; focused checkbox/radio inputs retain native Space activation instead. Enter confirms floating content or retains native button activation, not playback. CmdZ undo/CmdShiftZ redo are dispatched once via main before-input-event. R rectangle, L line, W wand, H pan; middle-mouse drag pans, not Space. Workspace Tab is native; button focus does not block editor shortcuts. Text-edit commands use App.tsx isTextEditor for textarea, contenteditable, and text-editing inputs; it excludes checkbox, radio, range, color, button, submit, reset, image, and hidden inputs, so undo/redo from those controls use pixel history. Renderer guards editable text/select/contenteditable, dialogs/menu/recovery/busy, composition and defaultPrevented events; range arrows retain local native field behavior rather than nudging artwork. Existing modal containment and file-menu dismissal are unchanged.",
+      "colorBinding": "Unprefixed frontmatter colors are :root defaults. light-X records --X under :root[data-theme=\"light\"], not --light-X. Specimen var() references inherit active root values through shadow DOM; sourced dark fallbacks apply only when host variables are absent.",
+      "themeColorCount": {
+        "pairedVariables": 44,
+        "themeValues": 88,
+        "sharedFrontmatterLiterals": 5,
+        "functionalSpectrumIsSemanticPalette": false
+      },
+      "colorPickerContract": {
+        "geometry": "Resident above palette heading: wrapper padding 10px 10px 0, saturation/value area height 104px with 1px theme border and 2px corners; hue track height 12px with margins 9px 0 2px and 2px corners.",
+        "functionalSpectrum": ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"],
+        "functionalPlanes": "Black-to-transparent vertical and white-to-transparent horizontal gradients over the current hsl(hue 100% 50%) background; functional color-model values, not brand/theme primitives.",
+        "functionalMarkers": "S/V marker: 9px square, circular, white 1px border/dark #111 1px outline, translate(-50%, -50%). Hue thumb: 6px by 16px, transparent, white 2px border, 1px #111 outline-shadow, intentional 1px radius. These local mechanics are not global color/radius/elevation tokens.",
+        "pointer": "Primary pointer focuses and captures the S/V area; captured drag clamps saturation/value and immediately updates raw foreground s.color.",
+        "keyboard": "Focusable role=group, localized S/V label and described percentages; left/right saturation, up/down value, 1 percentage point or 10 with Shift. Handled arrows prevent default and stop propagation. Native Hue range 0-359, step 1; theme-aware focus outline, hue offset 3px.",
+        "externalSynchronization": "ColorPicker.tsx useLayoutEffect follows foreground changes from HEX commits, swatches, native RGB well, and eyedropper. Achromatic/black inputs retain prior hue; current self-emitted colors avoid redundant resync. External foreground updates clear the historical emitted.current cache: after self-emitting A and selecting palette color B, committing A through HEX restores A's HSV and marker, and subsequent arrow adjustments compute from A.",
+        "alpha": "HSV edits preserve incoming alpha byte and emit eight-digit HEX unless alpha is 255. The native RGB-only well emits six-digit HEX; its alpha preservation is not promised.",
+        "paletteConstraint": "HSV edits neither insert swatches nor disable a chosen constraint. Picker follows raw s.color; drawing and displayed well/HEX use foregroundHex effective palette mapping while the user-enabled constraint remains active."
+      },
+      "godotImportContract": "Existing Open project toolbar/menu/shortcut accepts .pxdoc and Godot 4 text SpriteFrames .tres or .tscn with one importable AnimatedSprite2D. Desktop reads original-project PNG textures and AtlasTexture references; res:// needs project.godot. Nonempty actions become named clips with independent frames/cels, milliseconds from 1000 * duration / speed, preserved loop and loop_mode ping-pong. Repeated textures do not create linked edits. Loaded document has no source save path and is unsaved; Save creates a separate .pxdoc without overwriting Godot resources. No Godot 3, binary resources, full-scene transforms/scripts/other-node import, or Godot project-workspace claim.",
+      "tonalRampScope": "Synthesized eight-step OKLCH panel illustrations from source hue/chroma, dark to light with reduced endpoint chroma. Not runtime primitives; alpha-bearing source colors remain canonical only in frontmatter.",
+      "desktopDimensions": "src/main/index.ts createWindow: standard 1360x900, minimum 1024x680. Renderer styles.css minimum width 960px is a separate constraint.",
+      "inspectedRenders": [
+        {
+          "path": ".impeccable/review/keyboard-wand/dark-zh-CN-1360.png",
+          "observed": "Dark Chinese example animation, icon-only Moon/current 中, no lower-left color block or bottom shortcut prose, CircleHelp, resident picker, simultaneous palette/layers and continuous frame/cel states.",
+          "logicalWidth": "1360px"
+        },
+        {
+          "path": ".impeccable/review/keyboard-wand/wand-light-en-1024.png",
+          "observed": "Minimum light English wand state; icon-only Sun/current EN, inline Contiguous/Color range/tolerance/current-layer controls and a selected ring contour including a hole. Status reports 16 px selected; screenshot alone does not prove editing operations.",
+          "rasterPixels": "2048x1360",
+          "logicalWidth": "1024px"
+        },
+        {
+          "path": ".impeccable/review/keyboard-wand/tooltip-alpha-1360.png",
+          "observed": "Dark Chinese empty document with existing α control and visible short 锁定透明像素 panel. Screenshot establishes appearance, not dwell delay or lock behavior.",
+          "logicalWidth": "1360px"
+        }
+      ],
+      "availableRenders": ".impeccable/review/keyboard-wand contains supplied packaged-app PNGs: dark/light x zh-CN/en at 1360px/1024px, light English export/conversion/help at 1024px, contiguous/range/moved wand states, minimum light English wand, and tool/Alpha tooltip captures. Only the three inspectedRenders were visually sampled here.",
+      "captureFreshness": "Supplied as actual current packaged-app captures; sampled appearance agrees with corresponding current source and byte-matching packaged renderer. The 1024px sample is 2048x1360 raster pixels; capture names do not prove native startup height. No browser, fresh capture, or rendered-specimen verification performed.",
+      "packagedRuntimeEvidence": ".test-data/keyboard-wand-packaged.log records 17 passed, including keys after click/Tab focus, tooltip delay, and wand mask operations. Existing evidence read, not rerun by documenter.",
+      "unitEvidence": ".test-data/keyboard-wand-unit.log records 31 passed across four files, including eight selection checks. Existing evidence read, not rerun by documenter.",
+      "reviewScope": "Only DESIGN.md and .impeccable/design.json written; scoped source/artifact documentation and static schema reconciliation. No browser, test run, detector, redesign, or runtime/source repair.",
+      "sourceExceptions": [
+        {
+          "source": "src/renderer/src/components/Dialogs.tsx SheetDialog slicing overlay",
+          "finding": "One-off warm-gold slicing-grid stroke remains.",
+          "canonized": false,
+          "repaired": false,
+          "reason": "Not a reused chrome token; source repairs are outside documentation-only scope."
+        },
+        {
+          "source": "src/renderer/src/styles.css .spinner and reduced-motion query",
+          "finding": "Task spinner continues under reduced motion.",
+          "canonized": false,
+          "repaired": false,
+          "reason": "Accessibility gap, not an invariant; runtime edits are forbidden in this pass."
+        },
+        {
+          "source": "PRODUCT.md Operating Context and Brand Commitments",
+          "finding": "Chinese/dark baseline wording predates the authorized English/light extension.",
+          "canonized": false,
+          "repaired": false,
+          "reason": "Current source and surface brief establish the extension; PRODUCT.md is outside the two-file write boundary."
+        }
+      ],
+      "specimenScope": "Ten self-contained ds- excerpts with inline SVG and active inherited theme variables. Navigation now includes the wand options; preferences show icon-only Moon/current EN; delayed-tooltip specimen replaces the notice snapshot and includes existing α/CircleHelp controls. Tooltip is already visible, not a CSS-only reimplementation of the host. Static excerpts do not implement app commands, switches/persistence, portal/delay/dismissal, wand selection, HSV synchronization, modal focus or drawing. No frameworks, external CSS, scripts or assets; artwork samples are data.",
+      "cursorPlatformExtension": {
+        "documentChoice": "Narrow REFRESH under the user's persistent explicit authorization 重新生成规范; ordinary extension, not a visual-world refresh.",
+        "sourcesChecked": [
+          "src/renderer/src/tool-cursors.ts",
+          "src/renderer/src/components/CanvasView.tsx",
+          "src/renderer/src/App.tsx",
+          "src/renderer/src/components/Panels.tsx",
+          "src/renderer/src/components/Dialogs.tsx",
+          "src/renderer/src/styles.css",
+          "src/shared/shortcuts.ts",
+          "src/main/index.ts",
+          "src/preload/index.ts",
+          "src/shared/types.ts",
+          "node_modules/lucide-react/dist/esm/icons/pipette.js",
+          "node_modules/lucide-react/dist/esm/icons/paint-bucket.js"
+        ],
+        "cursorContract": "tool-cursors.ts copies Lucide 0.468.0 Pipette/PaintBucket paths: 28px square SVG, viewBox -2 -2 28 28, no fill, round caps/joins, white 4px outer and #202124 2px inner strokes. Pipette hotspot 4,24; PaintBucket 21,13; crosshair fallback. Functional contrast values do not expand the semantic palette. CanvasView uses Pipette for eyedropper or Alt, PaintBucket for fill, grab for pan, crosshair otherwise. Key/pointer modifiers update Alt, blur clears it, and Alt suppresses the brush box without changing the persistent tool. Alt pointer-down samples; middle-button pan has priority.",
+        "platformContract": "Readonly DesktopAPI.platform is exposed by preload from process.platform, with navigator.platform fallback for web. shortcutHint runs after translation: Mac keeps compact Command glyphs; Windows displays Ctrl/Ctrl+Shift. Toolbar labels/tooltips, file menu, help, timeline multiselection and quick-export guidance share notation. Electron CmdOrCtrl menu accelerators and Meta/Control handler aliases remain. Main applies hiddenInset and traffic-light position 16,12 only on Mac; Windows keeps native titlebar/window controls. File-bar spacer is 70px Mac, 4px Windows/web; file-menu left inset is 88px Mac, 22px Windows, 15px web.",
+        "artifactsChecked": [
+          "release/mac-arm64/像素工坊.app",
+          "release/像素工坊-1.0.0-arm64-mac.zip",
+          "release/像素工坊-1.0.0-win-x64-setup.exe",
+          "release/像素工坊-1.0.0-win-x64.zip",
+          "release/win-unpacked/resources/app.asar"
+        ],
+        "artifactInspection": "Both Mac and win-unpacked app.asar entries for out/main/index.js, out/preload/index.js, out/renderer/index.html, index-DdsGd886.js and index-abPsTOBn.css match current out files byte-for-byte. ZIP app.asar entries and installer presence checked. Static packaging inspection is not native Windows installation/runtime verification.",
+        "rendersSampled": [
+          ".impeccable/review/cursors-windows/desktop-macos.png",
+          ".impeccable/review/cursors-windows/eyedropper-dark-cursor-preview.png",
+          ".impeccable/review/cursors-windows/fill-light-cursor-preview.png",
+          ".impeccable/review/cursors-windows/windows-simulated-en-light-menu.png"
+        ],
+        "evidenceLimit": "Existing captures sampled for appearance only; cursor-preview images do not prove OS cursor rendering, and Windows-simulated renderer captures do not prove native titlebar or runtime behavior. No app, browser, test, or detector run by this documenter; Windows native runtime remains untested. Historical sourceEvidence fields and unrelated context drift are not refreshed or repaired.",
+        "preservedSystem": "Frontmatter unchanged: 44 paired semantic colors/88 theme values and five shared literals, typography, spacing, radii and component tokens. Sidecar color metadata/ramps, typography metadata, shadows, motion, breakpoints, focus and all ten self-contained specimens unchanged. Only scoped prose, two named rules and matching narrative dos added.",
+        "report": ".impeccable/review/cursors-windows/documenter.md"
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Confirmation Action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Source modal/floating-selection commit; paired light-button-primary uses the same inherited variables. Not the neutral export variant.",
+      "html": "<button class=\"ds-primary\" type=\"button\">创建画板</button>",
+      "css": ".ds-primary { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; padding: 3px 8px; border: 1px solid var(--gold, #90aabb); border-radius: 3px; background: var(--gold, #90aabb); color: var(--gold-text, #172128); cursor: pointer; white-space: nowrap; } .ds-primary:active { background: var(--pressed, #4a4e55); } .ds-primary:hover { background: var(--primary-hover, #aac1d0); border-color: var(--primary-hover, #aac1d0); } .ds-primary:disabled { opacity: .35; cursor: default; } .ds-primary:disabled:hover { background: transparent; } .ds-primary:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Neutral Export Action",
+      "kind": "button",
+      "refersTo": "button-export",
+      "description": "App.tsx primary+export-action cascade resolves to the neutral theme-aware fill, border, ink and hover.",
+      "html": "<button class=\"ds-export\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"/></svg>Export</button>",
+      "css": ".ds-export { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; padding: 3px 10px; margin-left: 8px; border: 1px solid var(--export-border, #5b6068); border-radius: 3px; background: var(--export-bg, #3e4248); color: var(--text, #e2e3e5); cursor: pointer; white-space: nowrap; } .ds-export:active { background: var(--pressed, #4a4e55); } .ds-export:hover { background: var(--export-hover, #4a5058); border-color: var(--export-hover-border, #727a86); } .ds-export:disabled { opacity: .35; cursor: default; } .ds-export:disabled:hover { background: transparent; } .ds-export:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Import Action",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "App.tsx transparent import action with neutral hover/pressed feedback; actual English label.",
+      "html": "<button class=\"ds-import\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 5h6\"/><path d=\"M19 2v6\"/><path d=\"M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/></svg>Import image</button>",
+      "css": ".ds-import { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; padding: 3px 8px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--text, #e2e3e5); cursor: pointer; white-space: nowrap; } .ds-import:hover { background: var(--hover, #3e4146); } .ds-import:active { background: var(--pressed, #4a4e55); } .ds-import:disabled { opacity: .35; cursor: default; } .ds-import:disabled:hover { background: transparent; } .ds-import:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Resident HSV Picker and HEX Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "ColorPicker.tsx/SidePanel excerpt: resident 104px S/V area and hue track above palette heading and native well/HEX row. Header actions/swatches omitted. #73bed3 is sample artwork data; gradients and markers are functional, not brand tokens. React source owns dragging, two-axis keys, external HEX/alpha synchronization and palette mapping.",
+      "html": "<section class=\"ds-color-panel\" aria-label=\"调色板\"><div class=\"ds-color-controls\"><div class=\"ds-color-area\" role=\"group\" tabindex=\"0\" aria-label=\"饱和度与明度\" aria-describedby=\"ds-color-hint\"><span class=\"ds-color-marker\"></span></div><span id=\"ds-color-hint\" class=\"ds-visually-hidden\">左右调饱和度，上下调明度；Shift 加速。 45%, 83%</span><input class=\"ds-hue\" aria-label=\"色相\" type=\"range\" min=\"0\" max=\"359\" step=\"1\" value=\"193\"/></div><div class=\"ds-palette-heading\"><h2 class=\"ds-palette-title\">调色板 <span class=\"ds-palette-count\">32</span></h2></div><div class=\"ds-palette-fields\"><div class=\"ds-current-color\"><input class=\"ds-picker\" type=\"color\" aria-label=\"颜色选择器\" value=\"#73bed3\"/><input class=\"ds-hex\" aria-label=\"HEX 颜色\" value=\"#73bed3\"/><button class=\"ds-add-color\" type=\"button\" aria-label=\"加入当前颜色\" data-tooltip=\"加入当前颜色\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg></button></div></div></section>",
+      "css": ".ds-color-panel { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; color: var(--text, #e2e3e5); width: 232px; background: var(--panel, #303236); } .ds-color-controls { padding: 10px 10px 0; } .ds-color-area { box-sizing: border-box; height: 104px; position: relative; touch-action: none; cursor: crosshair; background-color: hsl(193.125 100% 50%); background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); border: 1px solid var(--border, #484b50); border-radius: 2px; } .ds-color-area:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; } .ds-color-marker { box-sizing: border-box; position: absolute; width: 9px; height: 9px; left: 45.4976%; top: 17.2549%; border: 1px solid #fff; outline: 1px solid #111; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; } .ds-hue { box-sizing: border-box; appearance: none; width: 100%; height: 12px; min-height: 12px; padding: 0; margin: 9px 0 2px; border: 1px solid var(--border, #484b50); border-radius: 2px; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); cursor: pointer; outline: none; } .ds-hue:focus { border-color: var(--blue, #a2c2d7); } .ds-hue::-webkit-slider-thumb { box-sizing: border-box; appearance: none; width: 6px; height: 16px; background: transparent; border: 2px solid #fff; border-radius: 1px; box-shadow: 0 0 0 1px #111; } .ds-hue:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 3px; } .ds-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .ds-palette-heading { height: 34px; padding: 0 10px; display: flex; justify-content: space-between; align-items: center; } .ds-palette-title { font-size: 11px; font-weight: 600; white-space: nowrap; margin: 0; } .ds-palette-count { font-weight: 400; color: var(--muted, #aaadb3); font-variant-numeric: tabular-nums; margin-left: 5px; } .ds-palette-fields { padding: 2px 10px 10px; } .ds-current-color { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; } .ds-picker, .ds-hex { font: inherit; color: inherit; box-sizing: border-box; background: var(--panel-deep, #24262a); border: 1px solid var(--border, #484b50); border-radius: 3px; min-height: 26px; padding: 3px 6px; outline: none; max-width: 100%; caret-color: var(--blue, #a2c2d7); } .ds-picker { width: 26px; height: 26px; padding: 0; border: 0; flex-shrink: 0; background: transparent; cursor: pointer; } .ds-picker::-webkit-color-swatch-wrapper { padding: 0; } .ds-picker::-webkit-color-swatch { border: 1px solid #969ca5; border-radius: 2px; } .ds-hex { width: 110px; flex: 1; font-size: 11px; } .ds-picker:focus, .ds-hex:focus { border-color: var(--blue, #a2c2d7); } .ds-hex::placeholder { color: var(--muted, #aaadb3); } .ds-add-color { font: inherit; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; width: 26px; height: 26px; min-height: 26px; padding: 0; flex-shrink: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; } .ds-add-color:hover { background: var(--hover, #3e4146); } .ds-add-color:active { background: var(--pressed, #4a4e55); } .ds-add-color:disabled { opacity: .35; cursor: default; } .ds-add-color:disabled:hover { background: transparent; } .ds-picker:focus-visible, .ds-hex:focus-visible, .ds-add-color:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Drawing-Tool Navigation and Inline Wand Options",
+      "kind": "nav",
+      "refersTo": "button-tool-selected",
+      "description": "Panels.tsx excerpts: existing 34px property bar with current wand modes/tolerance/layer sampling, then 44px rail with brush and selected WandSparkles. Rail selection uses --active-text; mode selection deliberately uses --text. Other tools, canvas and tail actions omitted. Static controls show native states, not selection or tooltip handlers.",
+      "html": "<div class=\"ds-wand-sample\"><div class=\"ds-wand-options\"><span class=\"ds-wand-name\">魔法选取</span><div class=\"ds-wand-modes\" aria-label=\"选取模式\"><button class=\"ds-wand-mode\" type=\"button\" aria-pressed=\"true\" data-tooltip=\"只选相连的同色区域\">连续同色</button><button class=\"ds-wand-mode\" type=\"button\" aria-pressed=\"false\" data-tooltip=\"选取所有相近颜色\">颜色范围</button></div><label class=\"ds-wand-field\" data-tooltip=\"0 为同色，数值越大范围越宽\">容差 <input class=\"ds-wand-tolerance\" aria-label=\"容差\" type=\"number\" min=\"0\" max=\"255\" value=\"0\"/></label><label class=\"ds-wand-toggle\"><input class=\"ds-wand-check\" type=\"checkbox\" checked/><span>仅当前图层</span></label></div><nav class=\"ds-tools\" aria-label=\"绘制工具\"><button class=\"ds-tool\" type=\"button\" aria-label=\"画笔 · B\" aria-pressed=\"false\" data-tooltip=\"画笔 · B\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/></svg></button><button class=\"ds-tool ds-tool-active\" type=\"button\" aria-label=\"魔法选取 · W\" aria-pressed=\"true\" data-tooltip=\"魔法选取 · W\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72\"/><path d=\"m14 7 3 3\"/><path d=\"M5 6v4\"/><path d=\"M19 14v4\"/><path d=\"M10 2v2\"/><path d=\"M7 8H3\"/><path d=\"M21 16h-4\"/><path d=\"M11 3H9\"/></svg></button></nav></div>",
+      "css": ".ds-wand-sample { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; color: var(--text, #e2e3e5); } .ds-wand-options { box-sizing: border-box; height: 34px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 54px; background: var(--panel, #303236); border-bottom: 1px solid var(--edge, #191a1d); font-size: 11px; } .ds-wand-name { font-weight: 500; min-width: 32px; } .ds-wand-modes { display: flex; gap: 2px; } .ds-wand-mode { font: inherit; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; min-height: 24px; padding: 3px 8px; border: 1px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; white-space: nowrap; } .ds-wand-mode:hover { background: var(--hover, #3e4146); } .ds-wand-mode:active { background: var(--pressed, #4a4e55); } .ds-wand-mode[aria-pressed=\"true\"] { background: var(--selected, #46535e); color: var(--text, #e2e3e5); border-color: var(--blue, #a2c2d7); } .ds-wand-field { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; } .ds-wand-tolerance { font: inherit; color: inherit; box-sizing: border-box; width: 48px; min-height: 24px; padding: 2px 5px; background: var(--panel-deep, #24262a); border: 1px solid var(--border, #484b50); border-radius: 3px; outline: none; caret-color: var(--blue, #a2c2d7); font-variant-numeric: tabular-nums; } .ds-wand-tolerance:focus { border-color: var(--blue, #a2c2d7); } .ds-wand-toggle { display: flex; align-items: center; gap: 6px; min-height: 26px; white-space: nowrap; } .ds-wand-check { box-sizing: border-box; width: 14px; height: 14px; min-height: 14px; margin: 0; accent-color: var(--blue, #a2c2d7); } .ds-tools { box-sizing: border-box; width: 44px; border-right: 1px solid var(--edge, #191a1d); background: var(--shell, #292b2f); display: flex; flex-direction: column; align-items: center; padding: 8px 0; gap: 2px; } .ds-tool { font: inherit; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; width: 32px; height: 32px; min-height: 26px; padding: 0; flex-shrink: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; white-space: nowrap; } .ds-tool:hover { background: var(--hover, #3e4146); } .ds-tool:active { background: var(--pressed, #4a4e55); } .ds-tools .ds-tool.ds-tool-active { background: var(--rail-active, #4a5058); color: var(--active-text, #eaf1f6); border-color: var(--rail-active-border, #78828f); } .ds-tool:disabled, .ds-wand-mode:disabled { opacity: .35; cursor: default; } .ds-tools .ds-tool:disabled:hover, .ds-wand-mode:disabled:hover { background: transparent; } .ds-tool:focus-visible, .ds-wand-mode:focus-visible, .ds-wand-tolerance:focus-visible, .ds-wand-check:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; } @media (max-width: 1150px) { .ds-wand-options { gap: 8px; padding-left: 52px; } }"
+    },
+    {
+      "name": "Exported-File Tag",
+      "kind": "chip",
+      "refersTo": "export-file-tag",
+      "description": "Dialogs.tsx noninteractive filename metadata with theme-aware field ink; no invented interactive states.",
+      "html": "<div class=\"ds-export-files\"><span class=\"ds-file-tag\">forest_spirit.png</span><span class=\"ds-file-tag\">forest_spirit.tres</span><span class=\"ds-file-tag\">forest_spirit.tscn</span></div>",
+      "css": ".ds-export-files { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; display: flex; flex-wrap: wrap; gap: 6px; } .ds-file-tag { color: var(--field-text, #c6c9ce); font-size: 11px; border: 1px solid var(--border, #484b50); padding: 3px 6px; border-radius: 2px; }"
+    },
+    {
+      "name": "New-Document Modal Shell",
+      "kind": "card",
+      "refersTo": "dialog",
+      "description": "common.tsx/Dialogs.tsx shell, name field and footer excerpt; size controls/scrim omitted. Source, not this specimen, owns focus and dismissal.",
+      "html": "<div class=\"ds-modal\" role=\"dialog\" aria-modal=\"true\" aria-label=\"New canvas\" tabindex=\"-1\"><div class=\"ds-modal-heading\"><h2 class=\"ds-modal-title\">New canvas</h2><button class=\"ds-modal-close\" type=\"button\" aria-label=\"Close\" data-tooltip=\"Close\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button></div><label class=\"ds-modal-field\"><span class=\"ds-field-label\">Asset name</span><input class=\"ds-modal-input\" value=\"Untitled\"/></label><div class=\"ds-modal-footer\"><button class=\"ds-modal-button\" type=\"button\">Cancel</button><button class=\"ds-modal-button ds-modal-primary\" type=\"button\">Create canvas</button></div></div>",
+      "css": ".ds-modal { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; color: var(--text, #e2e3e5); box-sizing: border-box; width: 450px; max-height: calc(100dvh - 56px); overflow-y: auto; background: var(--panel, #303236); border: 1px solid var(--modal-border, #686d76); border-radius: 5px; padding: 20px; box-shadow: 0 18px 60px #0008; animation: ds-modal-appear 140ms cubic-bezier(.16,1,.3,1); } @keyframes ds-modal-appear { from { clip-path: inset(2% 0 0); } to { clip-path: inset(0); } } .ds-modal-heading { display: flex; align-items: center; justify-content: space-between; margin: -4px -4px 18px 0; } .ds-modal-title { font-size: 16px; font-weight: 600; margin: 0; } .ds-modal-close, .ds-modal-button { font: inherit; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; padding: 3px 8px; border: 1px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; white-space: nowrap; } .ds-modal-close { box-sizing: border-box; width: 26px; height: 26px; padding: 0; flex-shrink: 0; } .ds-modal-close:hover, .ds-modal-button:hover { background: var(--hover, #3e4146); } .ds-modal-close:active, .ds-modal-button:active { background: var(--pressed, #4a4e55); } .ds-modal-button.ds-modal-primary { background: var(--gold, #90aabb); color: var(--gold-text, #172128); border-color: var(--gold, #90aabb); font-weight: 600; } .ds-modal-button.ds-modal-primary:hover { background: var(--primary-hover, #aac1d0); border-color: var(--primary-hover, #aac1d0); } .ds-modal-button:disabled, .ds-modal-close:disabled { opacity: .35; cursor: default; } .ds-modal-button:disabled:hover, .ds-modal-close:disabled:hover { background: transparent; } .ds-modal-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; } .ds-field-label { color: var(--field-text, #c6c9ce); font-size: 11px; } .ds-modal-input { font: inherit; color: inherit; box-sizing: border-box; background: var(--panel-deep, #24262a); border: 1px solid var(--border, #484b50); border-radius: 3px; min-height: 30px; padding: 3px 6px; outline: none; width: 100%; max-width: 100%; caret-color: var(--blue, #a2c2d7); } .ds-modal-input:focus { border-color: var(--blue, #a2c2d7); } .ds-modal-input::placeholder { color: var(--muted, #aaadb3); } .ds-modal-footer { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--border, #484b50); } .ds-modal-footer .ds-modal-button { min-height: 30px; padding: 4px 12px; } .ds-modal:focus-visible, .ds-modal-close:focus-visible, .ds-modal-button:focus-visible, .ds-modal-input:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; } @media (max-height: 740px) { .ds-modal { max-height: calc(100dvh - 44px); } } @media (prefers-reduced-motion: reduce) { .ds-modal { animation: none; } }"
+    },
+    {
+      "name": "Continuous Frame and Cel Grid",
+      "kind": "custom",
+      "refersTo": "cel",
+      "description": "Panels.tsx sticky layer column, adjacent square headers/cels, selected/current/active states. Blank canvases are real transparent frame states, not placeholder imagery.",
+      "html": "<div class=\"ds-cel-scroll\" aria-label=\"图层与帧格\"><div class=\"ds-cel-grid\"><div class=\"ds-cel-label ds-cel-tools\"><span>合成</span></div><button class=\"ds-frame ds-frame-selected ds-current\" type=\"button\" draggable=\"true\"><div class=\"ds-frame-number\"><span>01</span></div><canvas class=\"ds-frame-preview\" width=\"32\" height=\"32\"></canvas><div class=\"ds-frame-duration\">100 ms</div></button><button class=\"ds-frame\" type=\"button\" draggable=\"true\"><div class=\"ds-frame-number\"><span>02</span></div><canvas class=\"ds-frame-preview\" width=\"32\" height=\"32\"></canvas><div class=\"ds-frame-duration\">150 ms</div></button><div class=\"ds-cel-label ds-label-selected\"><button class=\"ds-layer-name\" type=\"button\"><span>图层 1</span></button><button class=\"ds-cel-eye\" type=\"button\" aria-label=\"时间轴隐藏 图层 1\" data-tooltip=\"时间轴隐藏 图层 1\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg></button></div><button class=\"ds-cel ds-selected-column ds-cel-active\" type=\"button\" aria-label=\"图层 1 · 帧 1 · 空白\" aria-pressed=\"true\"><svg width=\"8\" height=\"8\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg><span>空</span></button><button class=\"ds-cel\" type=\"button\" aria-label=\"图层 1 · 帧 2 · 空白\" aria-pressed=\"false\"><svg width=\"8\" height=\"8\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg><span>空</span></button></div></div>",
+      "css": ".ds-cel-scroll { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; color: var(--text, #e2e3e5); overflow: auto; padding: 3px 8px 4px; --cel-label-width: 132px; --cel-width: 56px; } .ds-cel-grid { display: grid; grid-template-columns: var(--cel-label-width) repeat(2, var(--cel-width)); gap: 0; width: max-content; } .ds-frame, .ds-layer-name, .ds-cel-eye, .ds-cel { font: inherit; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; border-radius: 3px; background: transparent; min-height: 26px; padding: 3px 8px; cursor: pointer; white-space: nowrap; } .ds-frame:hover, .ds-layer-name:hover, .ds-cel-eye:hover, .ds-cel:hover { background: var(--hover, #3e4146); } .ds-frame:active, .ds-layer-name:active, .ds-cel-eye:active, .ds-cel:active { background: var(--pressed, #4a4e55); } .ds-frame { box-sizing: border-box; display: flex; flex-direction: column; flex-shrink: 0; align-items: stretch; width: var(--cel-width); height: 64px; padding: 0; gap: 0; background: var(--panel-deep, #24262a); border: 1px solid var(--border, #484b50); border-radius: 0; overflow: hidden; } .ds-frame.ds-frame-selected { background: var(--selected, #46535e); } .ds-frame.ds-frame-selected .ds-frame-number, .ds-frame.ds-frame-selected .ds-frame-duration { color: var(--selected-text, #d5dfe6); } .ds-frame.ds-current { border-color: var(--blue, #a2c2d7); } .ds-frame-number { padding: 2px 5px; font-size: 11px; display: flex; align-items: center; justify-content: space-between; color: var(--muted, #aaadb3); font-variant-numeric: tabular-nums; } .ds-frame.ds-current .ds-frame-number { color: var(--frame-active-text, #f1f5f8); background: var(--frame-active-bg, #536d80); } .ds-frame-preview { display: block; image-rendering: pixelated; width: 24px; height: 24px; object-fit: contain; margin: 2px auto; } .ds-frame-duration { font-size: 10px; color: var(--muted, #aaadb3); padding: 1px 0; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-cel-label { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; box-sizing: border-box; background: var(--panel, #303236); min-width: 0; border: 1px solid var(--border, #484b50); border-radius: 0; } .ds-cel-label.ds-label-selected { background: var(--selected, #46535e); } .ds-cel-tools { height: 64px; gap: 2px; padding-left: 8px; color: var(--muted, #aaadb3); font-size: 11px; } .ds-layer-name { min-width: 0; flex: 1; justify-content: flex-start; padding: 2px 6px; font-size: 11px; min-height: 24px; } .ds-layer-name span { overflow: hidden; text-overflow: ellipsis; } .ds-cel-eye { box-sizing: border-box; width: 26px; height: 26px; min-height: 26px; padding: 0; flex-shrink: 0; } .ds-cel { box-sizing: border-box; width: var(--cel-width); height: 26px; min-height: 26px; padding: 1px 3px; font-size: 10px; border: 1px solid var(--border, #484b50); border-radius: 0; background: var(--panel-deep, #24262a); color: var(--muted, #aaadb3); } .ds-cel.ds-selected-column { background: var(--selected, #46535e); color: var(--selected-text, #d5dfe6); } .ds-cel.ds-cel-active { border-color: var(--blue, #a2c2d7); color: var(--active-text, #eaf1f6); } .ds-frame:disabled, .ds-layer-name:disabled, .ds-cel-eye:disabled, .ds-cel:disabled { opacity: .35; cursor: default; } .ds-frame:disabled:hover, .ds-layer-name:disabled:hover, .ds-cel-eye:disabled:hover, .ds-cel:disabled:hover { background: transparent; } .ds-frame:focus-visible, .ds-layer-name:focus-visible, .ds-cel-eye:focus-visible, .ds-cel:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Topbar Theme and Language Controls",
+      "kind": "custom",
+      "refersTo": "language-control",
+      "description": "App.tsx current preferences excerpt: icon-only Moon in dark appearance and current EN button. Light source state uses Sun; Chinese state shows 中. Both are min-width 28px and height 26px click toggles, not selects or fixed-width icon buttons. data-tooltip carries state/destination help. Active theme inherits through CSS; static specimen does not switch, persist, or mount tooltip handlers.",
+      "html": "<div class=\"ds-preferences\" aria-label=\"Preferences\"><button class=\"ds-theme-toggle\" type=\"button\" aria-label=\"Theme\" data-tooltip=\"Dark · Switch to light\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/></svg></button><button class=\"ds-locale-toggle\" type=\"button\" aria-label=\"Interface language\" data-tooltip=\"Switch to 中文\">EN</button></div>",
+      "css": ".ds-preferences { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; color: var(--text, #e2e3e5); display: flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--border, #484b50); flex-shrink: 0; -webkit-app-region: no-drag; } .ds-theme-toggle, .ds-locale-toggle { font: inherit; font-size: 11px; color: inherit; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 26px; min-height: 26px; padding: 2px 5px; border: 1px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; white-space: nowrap; -webkit-app-region: no-drag; } .ds-theme-toggle:hover, .ds-locale-toggle:hover { background: var(--hover, #3e4146); } .ds-theme-toggle:active, .ds-locale-toggle:active { background: var(--pressed, #4a4e55); } .ds-theme-toggle:disabled, .ds-locale-toggle:disabled { opacity: .35; cursor: default; } .ds-theme-toggle:disabled:hover, .ds-locale-toggle:disabled:hover { background: transparent; } .ds-theme-toggle:focus-visible, .ds-locale-toggle:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Delayed Control Tooltip with Alpha and Help",
+      "kind": "custom",
+      "refersTo": "tooltip",
+      "description": "common.tsx/styles.css shared panel already visible beneath the unchanged semantic α transparency-lock control; CircleHelp excerpt follows. Source uses a single fixed portal with 500ms delay and dismissal handlers. Only viewport placement is replaced by specimen-local absolute placement; the 11px/5px 8px/3px/220px panel, shadow and reduced-motion reveal suppression remain sourced. No behavior or CSS-only timing substitute is claimed.",
+      "html": "<div class=\"ds-tip-sample\"><div class=\"ds-tip-layer-row\"><span class=\"ds-tip-layer-name\">图层 1</span><button class=\"ds-alpha\" type=\"button\" aria-label=\"Alpha 锁定 图层 1\" aria-pressed=\"false\" aria-describedby=\"ds-alpha-tooltip\" data-tooltip=\"锁定透明像素\">α</button></div><div class=\"ds-tip-placement\"><div id=\"ds-alpha-tooltip\" class=\"ds-editor-tooltip\" role=\"tooltip\">锁定透明像素</div></div><footer class=\"ds-tip-status\"><button class=\"ds-help\" type=\"button\" aria-label=\"快捷键与帮助\" data-tooltip=\"快捷键与帮助\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/></svg></button></footer></div>",
+      "css": ".ds-tip-sample { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; font-size: 12px; color: var(--text, #e2e3e5); width: 232px; background: var(--panel, #303236); } .ds-tip-layer-row { box-sizing: border-box; height: 30px; display: flex; align-items: center; padding: 1px 5px; gap: 2px; border-bottom: 1px solid var(--row-border, #383b40); background: var(--selected, #46535e); } .ds-tip-layer-name { flex: 1; font-size: 11px; } .ds-alpha, .ds-help { font: inherit; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; min-height: 26px; padding: 3px 8px; border: 1px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; white-space: nowrap; } .ds-alpha { width: 23px; min-height: 24px; padding: 0; color: var(--selected-text, #d5dfe6); } .ds-alpha:hover, .ds-help:hover { background: var(--hover, #3e4146); } .ds-alpha:active, .ds-help:active { background: var(--pressed, #4a4e55); } .ds-alpha[aria-pressed=\"true\"] { background: var(--selected, #46535e); } .ds-alpha:disabled, .ds-help:disabled { opacity: .35; cursor: default; } .ds-alpha:disabled:hover, .ds-help:disabled:hover { background: transparent; } .ds-alpha:focus-visible, .ds-help:focus-visible { outline: 2px solid var(--blue, #a2c2d7); outline-offset: 2px; } .ds-tip-placement { position: relative; height: 44px; } .ds-editor-tooltip { position: absolute; left: 50%; top: 8px; z-index: 1000; box-sizing: border-box; max-width: 220px; padding: 5px 8px; border: 1px solid var(--border, #484b50); border-radius: 3px; background: var(--panel, #303236); color: var(--text, #e2e3e5); font-size: 11px; line-height: 1.5; box-shadow: 0 3px 10px rgba(0,0,0,.22); pointer-events: none; transform: translateX(-50%); animation: ds-tooltip-reveal 90ms cubic-bezier(.16, 1, .3, 1); } @keyframes ds-tooltip-reveal { from { opacity: .75; } to { opacity: 1; } } .ds-tip-status { box-sizing: border-box; height: 24px; display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; color: var(--muted, #aaadb3); font-size: 10px; border-top: 1px solid var(--edge, #191a1d); } .ds-help { width: 24px; height: 24px; min-height: 24px; padding: 0; flex-shrink: 0; } @media (prefers-reduced-motion: reduce) { .ds-editor-tooltip { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Conventional desktop pixel editor",
+    "overview": "The confirmed direction remains \"常规深色编辑器\": a lightweight, precisely aligned desktop pixel editor with immediate interaction. Flat charcoal-gray surfaces, system UI fonts, explicit borders, and restrained muted-blue states let the artwork remain the focus. The added light appearance uses the same geometry and density with pale neutral surfaces and darker blue state signals; it extends the established identity rather than replacing it.\n\nThe implementation is code-led. Its working application name is \"像素工坊\" in Chinese and \"Pixel Workshop\" in English. Theme and interface language are independent, persisted preferences available directly in the file bar. Chinese/English chrome does not translate user-entered asset, layer, or clip names. No generated shipping imagery is introduced by this system or this documentation pass.",
+    "keyCharacteristics": [
+      "System UI typography with compact Chinese and English operational labels.",
+      "Paired dark/light neutral chrome with unchanged docked geometry and density.",
+      "Theme-aware muted-blue selection, focus, current-frame, and progress signals.",
+      "Simultaneously readable palette and layers, with preview collapsed by default.",
+      "Square continuous cel grids, pixelated previews, and tabular timing.",
+      "Direct, persisted current-state Moon/Sun and 中/EN click toggles without duplicate labels or a locale dropdown.",
+      "Resident HSV color editing above the palette, synchronized with foreground HEX and alpha.",
+      "Inline magic-wand modes and tolerance, native workspace Tab focus, and shared delayed icon-control help."
+    ],
+    "rules": [
+      {
+        "name": "The Theme Pairing Rule",
+        "body": "Resolve theme-dependent chrome through the active source variable; use its light-* frontmatter entry to document the override, never as a new runtime variable or a separate visual identity.",
+        "section": "colors"
+      },
+      {
+        "name": "The State Separation Rule",
+        "body": "Use shared muted-blue column selection and a complete focus-blue current-frame/active-cel border; keep export neutral and distinguish errors with the existing red treatments in both appearances.",
+        "section": "colors"
+      },
+      {
+        "name": "The Numeric Alignment Rule",
+        "body": "Preserve tabular numerals for numeric inputs, frame numbers, durations, counts, dimensions, zoom, and coordinates; do not add a decorative pixel font.",
+        "section": "typography"
+      },
+      {
+        "name": "The Native Platform Rule",
+        "body": "Keep macOS traffic-light clearance and Windows native window controls platform-specific; show each platform's shortcut notation without removing the accepted Cmd/Ctrl aliases.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Chrome Rule",
+        "body": "Keep docked controls shadowless; reserve the observed shadows for temporary surfaces, and retain the flat canvas-control row in both appearances.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Tool Cursor Rule",
+        "body": "Reuse the active toolbar tool's Lucide silhouette and functional hotspot; temporary Alt picking shows the pipette without a simultaneous brush box or a persistent tool change.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do preserve the conventional desktop editor's system fonts, flat docked chrome, compact density, and precise alignment in both appearances.",
+      "Do use active source variables and their documented dark/light pairs, including the legacy blue name --gold.",
+      "Do preserve simultaneous palette/layer reading, initially collapsed preview, and fixed desktop rails with the existing compression rules.",
+      "Do keep theme and locale independent and persisted, showing only current Moon/Sun and 中/EN click toggles, with concise delayed help and no locale dropdown.",
+      "Do reuse the single delayed tooltip host for main icon controls and preserve its reduced-motion reveal suppression.",
+      "Do keep wand modes and tolerance inline, honor the selection mask and holes, and preserve workspace Tab focus plus editing shortcuts after button focus.",
+      "Do preserve platform-native window chrome and shortcut notation while retaining Cmd/Ctrl aliases across localized help, menus, buttons, timeline, and export guidance.",
+      "Do reuse the toolbar Pipette/PaintBucket paths for canvas cursors, preserve their functional hotspots, and suppress the brush box during temporary Alt picking.",
+      "Do keep the resident HSV picker above the palette, synchronize external foreground HEX, preserve alpha during HSV edits, and honor explicitly enabled palette constraints.",
+      "Do open bounded Godot 4 SpriteFrames/AnimatedSprite2D resources through Open project and save imported edits separately as .pxdoc.",
+      "Do accommodate English labels and long user data through the implemented flexible title, ellipsis, wrapping, and localized scrolling without shrinking the type scale.",
+      "Do distinguish selected columns, current frame, and active cel with shared fills, complete borders, and tabular timing.",
+      "Do preserve stable modal focus and restoration, and open help at its four-step guide using focusStart.",
+      "Do show stage, percent, and cancellation only when the operation actually supports it."
+    ],
+    "donts": [
+      "Don't restore the rejected initial blue-gray/gold identity, gold export styling, or floating zoom capsule; the authorized pale neutral theme is not that rejected identity.",
+      "Don't add a catalog world, invented metaphor, decorative imagery, or novelty pixel typography to this code-led editor.",
+      "Don't freeze dark literals in theme-aware specimens, invent a themes token group, or treat light-* documentation keys as runtime variables.",
+      "Don't translate user-entered names, alter pixel/timing data on locale change, or promise app-locale control of OS-owned chrome and unknown external errors.",
+      "Don't turn the continuous cel grid into separated rounded tiles or replace simultaneous palette/layer sections with exclusive tabs.",
+      "Don't claim mobile reflow, automatic rail collapse, universal reduced-motion support, or React behaviors implemented by static specimens.",
+      "Don't promote synthesized tonal ramps, artwork colors, onion-skin tints, or the one-off warm-gold slicing overlay into reusable chrome tokens.",
+      "Don't treat functional hue-spectrum stops, black/white picker planes, marker outlines, or the intentional 1px thumb radius as semantic brand tokens or runtime defects.",
+      "Don't require palette insertion before free color editing, silently disable a chosen palette constraint, or promise whole-scene, Godot 3, or binary Godot import.",
+      "Don't enable Pixel-perfect above 1px, hide mixed timing values, commit recoloring without confirmation, or conflate preview scale with exported dimensions.",
+      "Don't restore duplicate theme labels, the locale select, lower-left color block, default bottom shortcut prose, native titles on main icon buttons, or Space-as-pan instructions."
+    ]
+  }
+}

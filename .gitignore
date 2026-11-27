@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+release/
+.tools/
+.test-data/
+tools-godot-4.3.zip
+build/icon.iconset/
+.*.log
+.design-detect.json
+.impeccable/review/

@@ -1,0 +1,8 @@
+ea4bc82a6ad023ab7ee23ee620429895
+::res://::1795702395
+main.tscn::PackedScene::-1::1795702395::0::1::::<><>::res://sprites/forest_spirit.tscn<>res://play.gd
+play.gd::GDScript::-1::1795702395::0::1::::<>Node2D<>::
+::res://sprites/::1795702395
+forest_spirit.png::CompressedTexture2D::2256883478107033960::1795702395::1795702396::1::::<><>::
+forest_spirit.tres::SpriteFrames::-1::1795702395::0::1::::<><>::res://sprites/forest_spirit.png
+forest_spirit.tscn::PackedScene::-1::1795702395::0::1::::<><>::res://sprites/forest_spirit.tres
