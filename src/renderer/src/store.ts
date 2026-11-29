@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { t } from '../../shared/i18n'
-import type { Color, PixelDocument, Point, Selection } from '../../shared/types'
+import type { Color, ImageSource, PixelDocument, Point, Selection, ReferenceImage } from '../../shared/types'
+import { addImageLayer } from '../../core/image-import'
 import { addFrame, addLayer, checkMemory, collectUnused, contentReferences, createDocument, deleteFrames, detachPartialLinks, draftDocument, editablePixels, id, newClip, normalizeClips, validateSize } from '../../core/document'
 import { colorToHex, hexToColor, paletteMapper } from '../../core/color'
 import { remapDocument, type RecolorScope } from '../../core/recolor'
@@ -19,6 +20,9 @@ interface EditorState {
   selectedFrames: string[]
   clipId: string | null
   tool: Tool
+  referenceId: string | null
+  referenceEditing: boolean
+  referencePreview: { id: string; patch: Partial<Pick<ReferenceImage, 'x' | 'y' | 'width' | 'height' | 'opacity'>> } | null
   color: string
   brushSize: number
   perfect: boolean
@@ -58,6 +62,7 @@ interface EditorState {
   appendFrame: (mode: 'blank' | 'copy' | 'link') => void
   removeFrames: () => void
   makeLayer: () => void
+  importLayer: (source: ImageSource, palette?: string[]) => boolean
   removeLayer: () => void
   duplicateLayer: () => void
   mergeLayer: () => void
@@ -79,8 +84,11 @@ interface EditorState {
 }
 const initial = createDocument()
 function historyMemory(entries: HistoryEntry[]): number {
-  const arrays = new Set<Uint8ClampedArray>()
-  for (const entry of entries) for (const doc of [entry.before, entry.after]) for (const p of Object.values(doc.contents)) arrays.add(p)
+  const arrays = new Set<Uint8Array | Uint8ClampedArray>()
+  for (const entry of entries) for (const doc of [entry.before, entry.after]) {
+    for (const p of Object.values(doc.contents)) arrays.add(p)
+    for (const ref of doc.references ?? []) arrays.add(ref.bytes)
+  }
   return [...arrays].reduce((sum, p) => sum + p.byteLength, 0)
 }
 function targetFrames(state: EditorState): string[] {
@@ -102,6 +110,7 @@ function transform(state: EditorState, label: string, fn: (pixels: Uint8ClampedA
 export const useEditor = create<EditorState>((set, get) => ({
   doc: initial, path: null, savedDoc: initial, frameId: initial.frames[0].id, layerId: initial.layers[0].id,
   selectedFrames: [initial.frames[0].id], clipId: null, tool: 'brush', color: '#73bed3', brushSize: 1, perfect: true, filled: false,
+  referenceId: null, referenceEditing: false, referencePreview: null,
   selection: null, wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
   floating: null, zoom: 12, pan: { x: 0, y: 0 }, grid: true, tiled: false, timeline: false,
   onion: false, onionBefore: 1, onionAfter: 1, onionOpacity: 0.25, onionTint: true, sampleLayer: false,
@@ -109,7 +118,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   set: value => {
     const state = get()
     const resetSeed = (value.frameId && value.frameId !== state.frameId) || (value.layerId && value.layerId !== state.layerId) || 'selection' in value
-    set({ ...(resetSeed ? { wandSeed: null } : {}), ...(value.playing === false && state.playing && !value.selectedFrames ? { selectedFrames: [value.frameId ?? state.frameId] } : {}), ...value })
+    set({ ...(resetSeed ? { wandSeed: null } : {}), ...('tool' in value ? { referenceEditing: false, referencePreview: null } : {}), ...(value.referenceEditing === false ? { referencePreview: null } : {}), ...(value.playing === false && state.playing && !value.selectedFrames ? { selectedFrames: [value.frameId ?? state.frameId] } : {}), ...value })
     if (!resetSeed && state.wandSeed && ('wandTolerance' in value || 'wandContiguous' in value || 'wandSampleLayer' in value)) get().selectColor(state.wandSeed)
   },
   notify: (message, kind = 'info') => set({ notice: { message, kind, time: Date.now() } }),
@@ -127,12 +136,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   load: (doc, path = null, saved = true) => set({
     doc, path, savedDoc: saved ? doc : null, frameId: doc.frames[0].id, layerId: doc.layers[doc.layers.length - 1].id,
     selectedFrames: [doc.frames[0].id], clipId: doc.clips[0]?.id ?? null, selection: null, wandSeed: null, floating: null, history: [], future: [],
-    playing: false, pan: { x: 0, y: 0 }, zoom: Math.max(1, Math.min(16, Math.floor(400 / Math.max(doc.width, doc.height)))), timeline: doc.frames.length > 1
+    playing: false, pan: { x: 0, y: 0 }, zoom: Math.max(1, Math.min(16, Math.floor(400 / Math.max(doc.width, doc.height)))), timeline: doc.frames.length > 1,
+    referenceId: doc.references?.[0]?.id ?? null, referenceEditing: false, referencePreview: null
   }),
   undo: () => {
     const state = get(), entry = state.history[state.history.length - 1]
     if (!entry) return
-    set({ doc: entry.before, history: state.history.slice(0, -1), future: [entry, ...state.future], playing: false, floating: null, selection: null, wandSeed: null,
+    set({ doc: entry.before, history: state.history.slice(0, -1), future: [entry, ...state.future], playing: false, floating: null, selection: null, wandSeed: null, referencePreview: null,
+      referenceEditing: state.referenceEditing && !!entry.before.references?.some(ref => ref.visible),
+      referenceId: entry.before.references?.some(ref => ref.id === state.referenceId) ? state.referenceId : entry.before.references?.[0]?.id ?? null,
       frameId: entry.before.frames.some(f => f.id === state.frameId) ? state.frameId : entry.before.frames[0].id,
       layerId: entry.before.layers.some(l => l.id === state.layerId) ? state.layerId : entry.before.layers[0].id,
       selectedFrames: entry.before.frames.filter(f => state.selectedFrames.includes(f.id)).map(f => f.id) })
@@ -140,7 +152,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   redo: () => {
     const state = get(), entry = state.future[0]
     if (!entry) return
-    set({ doc: entry.after, future: state.future.slice(1), history: [...state.history, entry], playing: false, floating: null, selection: null, wandSeed: null,
+    set({ doc: entry.after, future: state.future.slice(1), history: [...state.history, entry], playing: false, floating: null, selection: null, wandSeed: null, referencePreview: null,
+      referenceEditing: state.referenceEditing && !!entry.after.references?.some(ref => ref.visible),
+      referenceId: entry.after.references?.some(ref => ref.id === state.referenceId) ? state.referenceId : entry.after.references?.[0]?.id ?? null,
       frameId: entry.after.frames.some(f => f.id === state.frameId) ? state.frameId : entry.after.frames[0].id,
       layerId: entry.after.layers.some(l => l.id === state.layerId) ? state.layerId : entry.after.layers[0].id,
       selectedFrames: entry.after.frames.filter(f => state.selectedFrames.includes(f.id)).map(f => f.id) })
@@ -166,6 +180,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (state.transact('删除帧', doc => { frameId = deleteFrames(doc, state.selectedFrames) })) set({ frameId, selectedFrames: [frameId], playing: false, wandSeed: null })
   },
   makeLayer: () => { let layerId = ''; if (get().transact('新建图层', doc => { layerId = addLayer(doc) })) set({ layerId }) },
+  importLayer: (source, palette) => {
+    const state = get(); let layerId = ''
+    const applied = state.transact('导入图片图层', doc => { layerId = addImageLayer(doc, state.frameId, source, palette) })
+    if (applied) set({ layerId, playing: false })
+    return applied
+  },
   removeLayer: () => {
     const state = get()
     if (state.transact('删除图层', doc => {
@@ -256,6 +276,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         }
         doc.contents[contentId] = output
       }
+      if (doc.pivot) doc.pivot = { x: doc.height - doc.pivot.y, y: doc.pivot.x }
       const width = doc.width; doc.width = doc.height; doc.height = width
     })
     set({ selection: null })
@@ -267,6 +288,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (doc.layers.some(l => l.locked)) throw new Error('调整文档尺寸前请解锁所有图层。')
       if (Object.keys(doc.contents).length * width * height * 4 > 256 * 1024 * 1024) throw new Error('调整后像素内存超过预算。')
       for (const [contentId, pixels] of Object.entries(doc.contents)) doc.contents[contentId] = resizePixels(pixels, doc.width, doc.height, width, height, resample, anchorX, anchorY)
+      if (doc.pivot) doc.pivot = resample ? { x: doc.pivot.x * width / doc.width, y: doc.pivot.y * height / doc.height } :
+        { x: doc.pivot.x + Math.round((width - doc.width) * anchorX), y: doc.pivot.y + Math.round((height - doc.height) * anchorY) }
       doc.width = width; doc.height = height
     })) set({ selection: null, pan: { x: 0, y: 0 } })
   },

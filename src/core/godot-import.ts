@@ -2,6 +2,7 @@ import { t } from '../shared/i18n'
 import type { GodotBundle, ImageSource, PixelDocument } from '../shared/types'
 import { checkMemory, createDocument, id, validateSize } from './document'
 import { decodePNG } from './png'
+import { validatePivot } from './pivot'
 
 type Value = string | number | boolean | null | Value[] | { [key: string]: Value }
 interface Call { $call: string; args: Value[] }
@@ -143,13 +144,14 @@ export function importGodot(bundle: GodotBundle): PixelDocument {
     throw new Error(t('Godot 资源引用无效或缺失。'))
   }
   const entry = text(bundle.entry)
-  let sprite: Resource
+  let sprite: Resource, spriteNode: GodotSection | undefined
   if (entry.header.kind === 'gd_resource') sprite = root(bundle.entry)
   else {
     const nodes = entry.sections.filter(s => s.kind === 'node' && s.attributes.type === 'AnimatedSprite2D' && s.properties.sprite_frames)
     if (nodes.length > 1) throw new Error(t('场景含多个 AnimatedSprite2D，请将需要编辑的 SpriteFrames 单独保存为 .tres 后打开。'))
     if (nodes.length !== 1) throw new Error(t('场景没有可导入的 AnimatedSprite2D。请打开 SpriteFrames 的 .tres 文件。'))
     sprite = reference(bundle.entry, nodes[0].properties.sprite_frames)
+    spriteNode = nodes[0]
   }
   if (sprite.section.attributes.type !== 'SpriteFrames') throw new Error(t('该资源不是 SpriteFrames 逐帧动画。'))
   let decodedBytes = 0
@@ -214,6 +216,20 @@ export function importGodot(bundle: GodotBundle): PixelDocument {
   if (!frames.length) throw new Error(t('Godot 动画没有可编辑的帧。'))
   const width = Math.max(1, ...frames.map(f => f.image?.width ?? 1)), height = Math.max(1, ...frames.map(f => f.image?.height ?? 1))
   const doc = createDocument(width, height, bundle.name), layer = doc.layers[0].id
+  const vector = (value: Value | undefined): { x: number; y: number } => {
+    if (!call(value, 'Vector2') || value.args.length !== 2) throw new Error(t('基准点坐标需为 -16384–16384 的有限数值。'))
+    const point = { x: value.args[0] as number, y: value.args[1] as number }
+    validatePivot(point); return point
+  }
+  const metadataPivot = sprite.section.properties['metadata/pixel_workshop_pivot']
+  if (metadataPivot !== undefined) doc.pivot = vector(metadataPivot)
+  if (spriteNode && frames.every(f => !f.image || (f.image.width === width && f.image.height === height)) &&
+    (spriteNode.properties.centered === false || spriteNode.properties.offset !== undefined)) {
+    const offset = spriteNode.properties.offset === undefined ? { x: 0, y: 0 } : vector(spriteNode.properties.offset)
+    doc.pivot = { x: (spriteNode.properties.centered === false ? 0 : width / 2) - offset.x,
+      y: (spriteNode.properties.centered === false ? 0 : height / 2) - offset.y }
+    validatePivot(doc.pivot)
+  }
   doc.frames = []; doc.cels = {}
   for (const frame of frames) {
     const frameId = id()

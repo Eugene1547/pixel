@@ -1,9 +1,10 @@
 import { t, errorText } from '../../../shared/i18n'
 import { shortcutHint } from '../../../shared/shortcuts'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FolderOpen, Check, ImageDown, Layers, Film, Link2, RefreshCw } from 'lucide-react'
 import type { ConversionSettings, ExportFile, ExportSettings, ImageSource, PixelDocument } from '../../../shared/types'
-import { createDocument, editablePixels } from '../../../core/document'
+import { createDocument } from '../../../core/document'
+import { createImageDocument } from '../../../core/image-import'
 import { decodePNG } from '../../../core/png'
 import { exportFrameIds } from '../../../core/export'
 import { useEditor } from '../store'
@@ -23,54 +24,75 @@ export function SizeDialog({ mode, onClose }: { mode: 'new' | 'resize'; onClose:
     }}>{mode === 'new' ? t("创建画板") : t("应用尺寸")}</button></div>
   </Modal>
 }
-export function ConvertDialog({ source, onClose }: { source: ImageSource; onClose: () => void }) {
+export function ImageImportDialog({ source, onClose, confirmReplace }: { source: ImageSource; onClose: () => void; confirmReplace: () => Promise<boolean> }) {
   const s = useEditor(), [target, setTarget] = useState<'new' | 'layer'>('new'), [ratio, setRatio] = useState(true), [background, setBackground] = useState('checker')
+  const [mode, setMode] = useState<'original' | 'convert'>('original'), [applying, setApplying] = useState(false), applyingRef = useRef(false)
   const [settings, setSettings] = useState<ConversionSettings>({
     width: 32, height: Math.max(1, Math.min(1024, Math.round(32 * source.height / source.width))), fit: 'contain', offsetX: 0, offsetY: 0, zoom: 1, sampling: 'nearest',
     colorMode: 'original', colorCount: 32, palette: s.doc.palette, dither: false, hardAlpha: false, alphaThreshold: 128
   })
-  const [result, setResult] = useState<{ pixels: Uint8ClampedArray; palette: string[] } | null>(null), [progress, setProgress] = useState(0), [error, setError] = useState(''), [busy, setBusy] = useState(true)
+  const [result, setResult] = useState<{ pixels: Uint8ClampedArray; palette: string[]; settings: ConversionSettings } | null>(null), [progress, setProgress] = useState(0), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const patch = (value: Partial<ConversionSettings>) => { setBusy(true); setSettings(old => ({ ...old, ...value })) }
   useEffect(() => {
+    if (mode !== 'convert') return
+    let active = true
     setBusy(true); setError(''); setProgress(0)
     const worker = new Worker(new URL('../workers/conversion.worker.ts', import.meta.url), { type: 'module' })
     const timer = setTimeout(() => {
       worker.onmessage = e => {
+        if (!active) return
         if (e.data.error) { setError(errorText(e.data.error)); setBusy(false) }
-        else if (e.data.result) { setResult(e.data.result); setProgress(1); setBusy(false) }
+        else if (e.data.result) { setResult({ ...e.data.result, settings }); setProgress(1); setBusy(false) }
         else setProgress(e.data.progress)
       }
-      worker.onerror = () => { setError(t("图片转换失败，请缩小目标尺寸后重试。")); setBusy(false) }
+      worker.onerror = () => { if (active) { setError(t("图片转换失败，请缩小目标尺寸后重试。")); setBusy(false) } }
       worker.postMessage({ id: 1, source, settings })
     }, 150)
-    return () => { clearTimeout(timer); worker.terminate() }
-  }, [source, settings])
+    return () => { active = false; clearTimeout(timer); worker.terminate() }
+  }, [source, settings, mode])
   const dimension = (field: 'width' | 'height', value: number) => patch({ [field]: value, ...(ratio ? field === 'width' ? { height: Math.max(1, Math.min(1024, Math.round(value * source.height / source.width))) } : { width: Math.max(1, Math.min(1024, Math.round(value * source.width / source.height))) } : {}) })
-  const apply = () => {
-    if (!result || busy) return
-    if (target === 'new') {
-      const doc = createDocument(settings.width, settings.height, source.name.replace(/\.[^.]+$/, ''))
-      editablePixels(doc, doc.frames[0].id, doc.layers[0].id).set(result.pixels); doc.palette = result.palette
-      s.load(doc, null, false)
-    } else {
-      if (settings.width !== s.doc.width || settings.height !== s.doc.height) { s.notify(t("导入为图层时，目标宽高需与画板相同。"), 'error'); return }
-      s.makeLayer(); const current = useEditor.getState(); current.paintCommit(result.pixels)
-      if (settings.colorMode === 'extract') current.transact(t("应用提取调色板"), doc => { doc.palette = result.palette })
-    }
-    onClose()
+  const original = mode === 'original', tooLarge = source.width > 1024 || source.height > 1024
+  const ready = original ? !tooLarge : !!result && result.settings === settings && !busy && !error
+  const preview = original ? source : result ? { ...result, width: result.settings.width, height: result.settings.height } : null
+  const apply = async () => {
+    if (!ready || applyingRef.current) return
+    applyingRef.current = true; setApplying(true)
+    try {
+      const image = original ? source : { name: source.name, width: settings.width, height: settings.height, pixels: result!.pixels }
+      const palette = original ? undefined : result!.palette
+      if (target === 'new') {
+        const doc = createImageDocument(image, palette)
+        if (!await confirmReplace()) return
+        useEditor.getState().load(doc, null, false)
+      } else {
+        if (!original && (settings.width !== s.doc.width || settings.height !== s.doc.height)) { s.notify(t("导入为图层时，目标宽高需与画板相同。"), 'error'); return }
+        if (!useEditor.getState().importLayer(image, !original && settings.colorMode === 'extract' ? palette : undefined)) return
+      }
+      onClose()
+    } catch (e) { s.notify(errorText(e), 'error') }
+    finally { applyingRef.current = false; setApplying(false) }
   }
-  return <Modal title={t("图片转像素")} onClose={onClose} wide>
-    <div className="conversion-layout"><div className="conversion-preview">
+  return <Modal title={t("导入图片")} onClose={() => { if (!applyingRef.current) onClose() }} wide>
+    <div className="image-import-modes" role="group" aria-label={t("导入方式")}>
+      <button aria-pressed={original} className={original ? 'active' : ''} disabled={applying} onClick={() => { setMode('original'); setError('') }}>{t("原尺寸导入")}</button>
+      <button aria-pressed={!original} className={!original ? 'active' : ''} disabled={applying} onClick={() => { if (original) { setBusy(true); setMode('convert') } }}>{t("转为像素图")}</button>
+    </div>
+    <div className="conversion-layout image-import-body"><div className="conversion-preview">
       <div className="source-info"><span>{source.name}</span><span>{source.width} × {source.height}</span></div>
       <div className="conversion-comparison">
-        <div className="compare-source"><PixelPreview pixels={source.pixels} width={source.width} height={source.height} /><span>{t("原图")}</span></div>
-        <div className={`conversion-stage ${background}`}>{result && <PixelPreview pixels={result.pixels} width={settings.width} height={settings.height} />}<span>{settings.width} × {settings.height} px</span></div>
+        {!original && <div className="compare-source"><PixelPreview pixels={source.pixels} width={source.width} height={source.height} /><span>{t("原图")}</span></div>}
+        <div className={`conversion-stage ${original ? 'original-stage' : ''} ${background}`} aria-busy={!original && busy}>{preview && <PixelPreview pixels={preview.pixels} width={preview.width} height={preview.height} />}<span>{preview ? `${preview.width} × ${preview.height} px` : t("准备预览")}</span></div>
       </div>
       <div className="preview-background"><span>{t("透明背景")}</span>{[['checker', t("棋盘")], ['light', t("浅色")], ['dark', t("深色")]].map(([value, label]) => <button key={value} className={background === value ? 'active' : ''} onClick={() => setBackground(value)}>{label}</button>)}</div>
-      <div className="progress-line" role="status"><span>{error || (busy ? t("\u6B63\u5728\u8F6C\u6362 {0}%", [Math.round(progress * 100)]) : t("预览已更新"))}</span><progress max={1} value={progress} /></div>
-      {result && settings.colorMode === 'extract' && <div className="extracted-palette">{result.palette.map(c => <span key={c} style={{ background: c }} />)}</div>}
+      {!original && <div className="progress-line" role="status"><span>{error || (busy ? t("正在转换 {0}%", [Math.round(progress * 100)]) : t("预览已更新"))}</span><progress aria-label={t("转为像素图")} max={1} value={progress} /></div>}
+      {!original && result && settings.colorMode === 'extract' && <div className="extracted-palette">{result.palette.map(c => <span key={c} style={{ background: c }} />)}</div>}
     </div><div className="conversion-settings">
-      <label className="field"><span>{t("导入位置")}</span><select value={target} onChange={e => { setTarget(e.target.value as 'new'); if (e.target.value === 'layer') { setRatio(false); patch({ width: s.doc.width, height: s.doc.height }) } }}><option value="new">{t("新素材")}</option><option value="layer">{t("当前画板 · 新图层")}</option></select></label>
+      <label className="field"><span>{t("导入位置")}</span><select disabled={applying} value={target} onChange={e => { setTarget(e.target.value as 'new' | 'layer'); if (e.target.value === 'layer') { setRatio(false); patch({ width: s.doc.width, height: s.doc.height }) } }}><option value="new">{t("新素材")}</option><option value="layer">{t("当前画板 · 新图层")}</option></select></label>
+      {original ? <div className="image-import-details">
+        <p>{t("保留原尺寸、颜色与透明度。")}</p>
+        <p className="subtle">{target === 'new' ? t("按原图尺寸新建素材：{0} × {1} px。", [source.width, source.height]) : t("按 1:1 居中放入新图层，画板保持 {0} × {1} px。", [s.doc.width, s.doc.height])}</p>
+        {tooLarge ? <p className="error-text" role="alert">{t("原尺寸导入最大支持 1024 × 1024 px，请切换「转为像素图」缩小。")}</p> : target === 'layer' && (source.width > s.doc.width || source.height > s.doc.height) && <p className="subtle" role="status">{t("原图超出画板，边缘将裁切。完整保留请选择「新素材」。")}</p>}
+      </div> : <>
       <div className="field-row"><NumberField label={t("目标宽 px")} value={settings.width} onChange={n => dimension('width', n)} /><NumberField label={t("目标高 px")} value={settings.height} onChange={n => dimension('height', n)} /></div>
       <Toggle checked={ratio} onChange={setRatio}>{t("保持原图比例")}</Toggle>
       <label className="field"><span>{t("取景")}</span><select value={settings.fit} onChange={e => patch({ fit: e.target.value as 'contain' })}><option value="contain">{t("完整容纳 · 透明留边")}</option><option value="cover">{t("铺满画布 · 裁切")}</option></select></label>
@@ -82,27 +104,9 @@ export function ConvertDialog({ source, onClose }: { source: ImageSource; onClos
       {settings.colorMode !== 'original' && <Toggle checked={settings.dither} onChange={dither => patch({ dither })}>{t("抖动 · 混合相邻色块")}</Toggle>}
       <Toggle checked={settings.hardAlpha} onChange={hardAlpha => patch({ hardAlpha })}>{t("透明度硬边阈值")}</Toggle>
       {settings.hardAlpha && <NumberField label={t("透明度阈值")} min={1} max={255} value={settings.alphaThreshold} onChange={alphaThreshold => patch({ alphaThreshold })} />}
+      </>}
     </div></div>
-    <div className="modal-footer"><button onClick={onClose}>{t("取消")}</button><button className="primary" disabled={busy || !result || !!error} onClick={apply}>{t("应用像素图片")}</button></div>
-  </Modal>
-}
-export function SheetDialog({ source, onClose, onBusy }: { source: ImageSource; onClose: () => void; onBusy: (label: string | null) => void }) {
-  const s = useEditor(), [grid, setGrid] = useState({ width: 32, height: 32, padding: 0, offsetX: 0, offsetY: 0, count: 0, durationMs: 100 }), [json, setJSON] = useState<unknown>(null), [jsonName, setJSONName] = useState(''), [error, setError] = useState('')
-  const patch = (v: Partial<typeof grid>) => setGrid(old => ({ ...old, ...v }))
-  const columns = Math.floor((source.width - grid.offsetX + grid.padding) / (grid.width + grid.padding)), rows = Math.floor((source.height - grid.offsetY + grid.padding) / (grid.height + grid.padding))
-  return <Modal title={t("导入动画图集")} onClose={onClose} wide>
-    <div className="conversion-layout"><div className="sheet-preview"><div className="sheet-image" style={{ width: source.width }}><PixelPreview pixels={source.pixels} width={source.width} height={source.height} />{!json && <svg className="sheet-grid-overlay" viewBox={`0 0 ${source.width} ${source.height}`} preserveAspectRatio="none">{Array.from({ length: Math.max(0, Math.min(4096, grid.count || columns * rows)) }, (_, i) => <rect key={i} x={grid.offsetX + i % Math.max(1, columns) * (grid.width + grid.padding)} y={grid.offsetY + Math.floor(i / Math.max(1, columns)) * (grid.height + grid.padding)} width={grid.width} height={grid.height} fill="none" stroke="#e6b85c" strokeWidth={Math.max(0.5, source.width / 600)} />)}</svg>}</div><p>{source.name} · {source.width} × {source.height}</p></div>
-    <div className="conversion-settings"><div className="field-row"><NumberField label={t("帧宽 px")} value={grid.width} onChange={width => patch({ width })} /><NumberField label={t("帧高 px")} value={grid.height} onChange={height => patch({ height })} /></div>
-      <div className="field-row"><NumberField label={t("起点 X")} min={0} value={grid.offsetX} onChange={offsetX => patch({ offsetX })} /><NumberField label={t("起点 Y")} min={0} value={grid.offsetY} onChange={offsetY => patch({ offsetY })} /></div>
-      <NumberField label={t("帧间距 px")} min={0} max={32} value={grid.padding} onChange={padding => patch({ padding })} /><NumberField label={t("导入帧数 · 0 为全部")} min={0} max={4096} value={grid.count} onChange={count => patch({ count })} /><NumberField label={t("默认帧时长 ms")} max={60000} value={grid.durationMs} onChange={durationMs => patch({ durationMs })} />
-      <p className="subtle">{Math.max(0, columns)} {t(" 列 × ")}{Math.max(0, rows)} {t(" 行 · ")}{grid.count || Math.max(0, columns * rows)} {t(" 帧")}</p>
-      <button onClick={async () => { try { const file = await openFile('json'); if (file) { setJSON(JSON.parse(new TextDecoder().decode(file.bytes))); setJSONName(file.name); setError('') } } catch (e) { setError(String(e)) } }}>{t("选择 Aseprite JSON")}</button>{jsonName && <p className="subtle">{jsonName} <button onClick={() => { setJSON(null); setJSONName('') }}>{t("移除")}</button></p>}
-      <p className="panel-note">{t("JSON 模式会恢复帧时长、动作及裁边偏移。支持未旋转的等原尺寸帧。")}</p>{error && <p className="error-text" role="alert">{error}</p>}
-    </div></div>
-    <div className="modal-footer"><button onClick={onClose}>{t("取消")}</button><button className="primary" onClick={async () => {
-      onBusy(t("正在切分动画图集…"))
-      try { const doc = await processDocument<PixelDocument>(json ? 'aseprite' : 'grid', { source, grid, json }); s.load(doc, null, false); onClose() } catch (e) { setError(String(e)) } finally { onBusy(null) }
-    }}>{t("导入 ")}{json ? t("JSON 动画") : t("规则图集")}</button></div>
+    <div className="modal-footer"><button disabled={applying} onClick={onClose}>{t("取消")}</button><button className="primary" disabled={!ready || applying} onClick={apply}>{t(applying ? "正在导入…" : original ? "导入图片" : "应用像素图片")}</button></div>
   </Modal>
 }
 export async function performExport(settings: ExportSettings, onBusy: TaskHandler, files?: ExportFile[]): Promise<boolean> {

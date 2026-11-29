@@ -2,6 +2,17 @@ export type Color = [number, number, number, number]
 export interface Point { x: number; y: number }
 export interface Rect extends Point { width: number; height: number }
 export interface Selection extends Rect { mask?: Uint8Array }
+export interface ReferenceImage extends Rect {
+  id: string
+  name: string
+  bytes: Uint8Array
+  mime: 'image/png' | 'image/jpeg' | 'image/webp'
+  sourceWidth: number
+  sourceHeight: number
+  opacity: number
+  visible: boolean
+  keepAspect: boolean
+}
 export type Direction = 'forward' | 'reverse' | 'pingpong'
 export interface Layer { id: string; name: string; visible: boolean; locked: boolean; alphaLock: boolean }
 export interface Frame { id: string; durationMs: number }
@@ -27,6 +38,8 @@ export interface PixelDocument {
   name: string
   width: number
   height: number
+  pivot?: Point
+  references?: ReferenceImage[]
   palette: string[]
   paletteConstraint: boolean
   layers: Layer[]
@@ -69,6 +82,8 @@ export interface DesktopAPI {
   getPreferences(): Promise<import('./i18n').Preferences>
   setPreferences(value: import('./i18n').Preferences): Promise<void>
   openFile(kind: 'project' | 'image' | 'palette' | 'json'): Promise<DialogFile | null>
+  openPNGSequence(): Promise<DialogFile[]>
+  openReferenceImages(): Promise<DialogFile[]>
   readGodot(path: string): Promise<GodotBundle>
   saveProject(bytes: Uint8Array, path: string | null, name: string): Promise<SavedResult | null>
   chooseExportDirectory(current?: string): Promise<{ directory: string; resourcePrefix: string } | null>

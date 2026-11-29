@@ -1,5 +1,6 @@
 import { t } from '../shared/i18n'
 import type { Clip, PixelDocument } from '../shared/types'
+import { validateReferences } from './reference'
 
 export const DEFAULT_PALETTE = [
   '#172038', '#253a5e', '#3c5e8b', '#4f8fba', '#73bed3', '#a4dddb', '#f2f3e8', '#c5c9bd',
@@ -29,12 +30,13 @@ export function memoryBytes(doc: PixelDocument): number {
   return Object.values(doc.contents).reduce((sum, pixels) => sum + pixels.byteLength, 0)
 }
 export function checkMemory(doc: PixelDocument, increment = 0): void {
+  validateReferences(doc.references)
   if (memoryBytes(doc) + increment > MAX_PIXELS_BYTES) throw new Error('像素内存超过 256 MiB，请缩小画布或减少独立帧格。')
 }
 export function cloneDocument(doc: PixelDocument): PixelDocument { return structuredClone(doc) }
 export function draftDocument(doc: PixelDocument): PixelDocument {
-  const { contents, ...metadata } = doc
-  return { ...structuredClone(metadata), contents: { ...contents } }
+  const { contents, references, ...metadata } = doc
+  return { ...structuredClone(metadata), contents: { ...contents }, ...(references ? { references: references.map(ref => ({ ...ref })) } : {}) }
 }
 export function collectUnused(doc: PixelDocument): void {
   const used = new Set(Object.values(doc.cels).flatMap(row => Object.values(row)).filter(Boolean))

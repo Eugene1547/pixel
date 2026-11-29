@@ -1,6 +1,7 @@
 import { t, errorText, getLocale } from '../../shared/i18n'
-import type { DialogFile, ImageSource, PixelDocument, ExportFile } from '../../shared/types'
+import type { DialogFile, ImageSource, PixelDocument, ExportFile, ReferenceImage } from '../../shared/types'
 import { decodePNG } from '../../core/png'
+import { MAX_REFERENCES, MAX_REFERENCE_BYTES, MAX_REFERENCE_FILE_BYTES, referenceMime, validateReferenceSource } from '../../core/reference'
 
 let nextId = 0
 const worker = new Worker(new URL('./workers/document.worker.ts', import.meta.url), { type: 'module' })
@@ -59,6 +60,22 @@ export function webFile(accept: string): Promise<DialogFile | null> {
 export async function openFile(kind: 'project' | 'image' | 'palette' | 'json'): Promise<DialogFile | null> {
   return window.desktop ? window.desktop.openFile(kind) : webFile(kind === 'project' ? '.pxdoc,.tres,.tscn' : kind === 'image' ? 'image/png,image/jpeg,image/webp' : '.json')
 }
+export async function readSequenceFiles(files: File[]): Promise<DialogFile[]> {
+  if (!files.length || files.length > 4096) throw new Error(t('PNG 序列需要 1–4096 张图片。'))
+  if (files.some(file => !/\.png$/i.test(file.name))) throw new Error(t('请选择 PNG 图片。'))
+  if (files.reduce((total, file) => total + file.size, 0) > 300 * 1024 * 1024) throw new Error(t('PNG 序列文件总大小超过 300 MiB。'))
+  const result: DialogFile[] = []
+  for (const file of files) result.push({ name: file.name, path: '', bytes: new Uint8Array(await file.arrayBuffer()) })
+  return result
+}
+export function openPNGSequence(): Promise<DialogFile[]> {
+  if (window.desktop) return window.desktop.openPNGSequence()
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input'); input.type = 'file'; input.accept = '.png'; input.multiple = true
+    input.onchange = () => { void readSequenceFiles(Array.from(input.files ?? [])).then(resolve, reject) }
+    input.oncancel = () => resolve([]); input.click()
+  })
+}
 export async function openGodot(file: DialogFile): Promise<PixelDocument> {
   if (!window.desktop) throw new Error(t('请在桌面应用中打开 Godot 动画，以读取关联纹理。'))
   let bundle
@@ -68,6 +85,32 @@ export async function openGodot(file: DialogFile): Promise<PixelDocument> {
     throw new Error(message.replace(/^(?:Error: )?Error invoking remote method 'godot:read': (?:Error: )?/, ''))
   }
   return processDocument<PixelDocument>('godot', { bundle })
+}
+export function openReferenceImages(): Promise<DialogFile[]> {
+  if (window.desktop) return window.desktop.openReferenceImages()
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input'); input.type = 'file'; input.accept = '.png,.jpg,.jpeg,.webp'; input.multiple = true
+    input.onchange = async () => {
+      try {
+        const files = Array.from(input.files ?? [])
+        if (files.length > MAX_REFERENCES) throw new Error(t('一个项目最多添加 32 张参考图。'))
+        if (files.some(file => file.size > MAX_REFERENCE_FILE_BYTES)) throw new Error(t('单张参考图文件需在 32 MiB 以内。'))
+        if (files.reduce((sum, file) => sum + file.size, 0) > MAX_REFERENCE_BYTES) throw new Error(t('参考图文件合计需在 64 MiB 以内。'))
+        resolve(await Promise.all(files.map(async file => ({ name: file.name, path: '', bytes: new Uint8Array(await file.arrayBuffer()) }))))
+      } catch (error) { reject(error) }
+    }
+    input.oncancel = () => resolve([]); input.click()
+  })
+}
+export async function readReferenceImage(file: DialogFile): Promise<ReferenceImage> {
+  if (file.bytes.byteLength > MAX_REFERENCE_FILE_BYTES) throw new Error(t('单张参考图文件需在 32 MiB 以内。'))
+  const mime = referenceMime(file.bytes)
+  const bitmap = await createImageBitmap(new Blob([file.bytes.slice().buffer], { type: mime }))
+  try {
+    validateReferenceSource(bitmap.width, bitmap.height)
+    return { id: crypto.randomUUID(), name: file.name.slice(0, 255), bytes: file.bytes, mime,
+      sourceWidth: bitmap.width, sourceHeight: bitmap.height, x: 0, y: 0, width: bitmap.width, height: bitmap.height, opacity: 0.5, visible: true, keepAspect: true }
+  } finally { bitmap.close() }
 }
 export async function readImage(file: DialogFile): Promise<ImageSource> {
   if (file.bytes[0] === 137) return decodePNG(file.bytes, file.name)

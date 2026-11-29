@@ -3,6 +3,7 @@ import type { Clip, ExportFile, ExportSettings, PixelDocument, Rect } from '../s
 import { clipSequence } from './animation'
 import { compositeFrame, cropPixels, resizePixels, visibleBounds } from './pixels'
 import { encodePNG } from './png'
+import { validatePivot } from './pivot'
 
 export interface ExportContext { frameId: string; selectedFrames: string[]; clipId: string | null; resourcePrefix?: string }
 export function safeFileName(name: string): string {
@@ -30,6 +31,7 @@ function commonBounds(images: Uint8ClampedArray[], width: number, height: number
   return { x, y, width: Math.max(...bounds.map(r => r.x + r.width)) - x, height: Math.max(...bounds.map(r => r.y + r.height)) - y }
 }
 export function buildExport(doc: PixelDocument, settings: ExportSettings, context: ExportContext, progress: (stage: string, value: number) => void = () => {}): ExportFile[] {
+  if (doc.pivot !== undefined) validatePivot(doc.pivot)
   const name = safeFileName(settings.name), frameIds = exportFrameIds(doc, settings, context)
   if (!frameIds.length) throw new Error('没有可导出的帧。')
   if (![1, 2, 4, 8].includes(settings.scale) || !Number.isInteger(settings.padding) || settings.padding < 0 || settings.padding > 32)
@@ -67,6 +69,7 @@ export function buildExport(doc: PixelDocument, settings: ExportSettings, contex
     })),
     meta: {
       app: 'Pixel Workshop', version: 1, image: `${name}.png`, size: { w: sheetWidth, h: sheetHeight }, scale: String(settings.scale),
+      ...(doc.pivot ? { pixelWorkshopPivot: { x: doc.pivot.x * settings.scale, y: doc.pivot.y * settings.scale } } : {}),
       frameTags: clips.map(c => ({
         name: c.name, from: Math.min(...c.frameIds.map(f => frameIds.indexOf(f))), to: Math.max(...c.frameIds.map(f => frameIds.indexOf(f))),
         frameIndices: c.frameIds.map(f => frameIds.indexOf(f)), direction: c.direction, loop: c.loop, speedMultiplier: c.speedMultiplier
@@ -102,9 +105,11 @@ export function buildExport(doc: PixelDocument, settings: ExportSettings, contex
     return `{\n"frames": [${frames}],\n"loop": ${clip.loop},\n"name": &${JSON.stringify(clip.name)},\n"speed": 10.0\n}`
   })
   resource += `[resource]\nanimations = [${animations.join(', ')}]\n`
+  const pivot = doc.pivot ? { x: (doc.pivot.x - bounds.x) * settings.scale, y: (doc.pivot.y - bounds.y) * settings.scale } : null
+  if (pivot) resource += `metadata/pixel_workshop_pivot = Vector2(${pivot.x}, ${pivot.y})\n`
   files.push({ name: `${name}.tres`, bytes: strToU8(resource) })
   if (settings.scene) {
-    const scene = `[gd_scene load_steps=2 format=3]\n\n[ext_resource type="SpriteFrames" path=${JSON.stringify(`${prefix}${name}.tres`)} id="1_frames"]\n\n[node name=${JSON.stringify(name)} type="AnimatedSprite2D"]\ntexture_filter = 1\nsprite_frames = ExtResource("1_frames")\nanimation = &${JSON.stringify(clips[0].name)}\n`
+    const scene = `[gd_scene load_steps=2 format=3]\n\n[ext_resource type="SpriteFrames" path=${JSON.stringify(`${prefix}${name}.tres`)} id="1_frames"]\n\n[node name=${JSON.stringify(name)} type="AnimatedSprite2D"]\ntexture_filter = 1\nsprite_frames = ExtResource("1_frames")\nanimation = &${JSON.stringify(clips[0].name)}\n${pivot ? `centered = false\noffset = Vector2(${-pivot.x}, ${-pivot.y})\n` : ''}`
     files.push({ name: `${name}.tscn`, bytes: strToU8(scene) })
   }
   progress('素材已生成', 1); return files

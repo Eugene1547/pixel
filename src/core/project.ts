@@ -1,34 +1,40 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { checkMemory, MAX_PIXELS_BYTES, validateSize } from './document'
 import { decodePNG, encodePNG } from './png'
-import type { PixelDocument } from '../shared/types'
+import type { PixelDocument, ReferenceImage } from '../shared/types'
+import { validatePivot } from './pivot'
+import { MAX_REFERENCE_FILE_BYTES, validateReferences } from './reference'
 
 export function serializeProject(doc: PixelDocument): Uint8Array {
+  validateReferences(doc.references)
+  if (doc.pivot !== undefined) validatePivot(doc.pivot)
   const names = new Set<string>()
   for (const clip of doc.clips) {
     if (!clip.name.trim() || names.has(clip.name)) throw new Error('动作名称为空或重复，请在动作设置中修正后保存。')
     names.add(clip.name)
   }
-  const { contents, ...manifest } = doc
+  const { contents, references, ...manifest } = doc
   const files: Record<string, Uint8Array> = {
-    'manifest.json': strToU8(JSON.stringify({ ...manifest, contentIds: Object.keys(contents) }))
+    'manifest.json': strToU8(JSON.stringify({ ...manifest, ...(references ? { references: references.map(({ bytes: _bytes, ...ref }) => ref) } : {}), contentIds: Object.keys(contents) }))
   }
   for (const [contentId, pixels] of Object.entries(contents)) files[`contents/${contentId}.png`] = encodePNG(pixels, doc.width, doc.height)
+  for (const ref of references ?? []) files[`references/${ref.id}.image`] = ref.bytes
   return zipSync(files, { level: 1 })
 }
 export function deserializeProject(bytes: Uint8Array): PixelDocument {
   if (bytes.length > 300 * 1024 * 1024) throw new Error('项目文件过大。')
   let budget = 0
   const files = unzipSync(bytes, { filter: file => {
-    if (file.name !== 'manifest.json' && !/^contents\/[a-zA-Z0-9_-]+\.png$/.test(file.name)) throw new Error('项目容器包含无效路径。')
+    if (file.name !== 'manifest.json' && !/^contents\/[a-zA-Z0-9_-]+\.png$/.test(file.name) && !/^references\/[a-zA-Z0-9_-]+\.image$/.test(file.name)) throw new Error('项目容器包含无效路径。')
     budget += file.originalSize
-    if (file.originalSize > 16 * 1024 * 1024 || budget > 300 * 1024 * 1024) throw new Error('项目解压尺寸超过安全预算。')
+    if (file.originalSize > (file.name.startsWith('references/') ? MAX_REFERENCE_FILE_BYTES : 16 * 1024 * 1024) || budget > 300 * 1024 * 1024) throw new Error('项目解压尺寸超过安全预算。')
     return true
   } })
   if (!files['manifest.json']) throw new Error('项目缺少 manifest.json。')
   const raw = JSON.parse(strFromU8(files['manifest.json']))
   if (raw.version !== 1) throw new Error('项目格式版本不受支持。')
   validateSize(raw.width, raw.height)
+  if (raw.pivot !== undefined) validatePivot(raw.pivot)
   if (typeof raw.name !== 'string' || typeof raw.id !== 'string' || !Array.isArray(raw.palette) || !raw.palette.length ||
     raw.palette.length > 256 || !raw.palette.every((v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)))
     throw new Error('项目名称或调色板无效。')
@@ -75,7 +81,13 @@ export function deserializeProject(bytes: Uint8Array): PixelDocument {
     !Number.isInteger(settings.columns) || settings.columns < 0 || !Number.isInteger(settings.padding) || settings.padding < 0 ||
     !['all', 'clip', 'selected', 'frames'].includes(settings.scope) || typeof settings.name !== 'string') throw new Error('项目导出设置无效。')
   const { contentIds: _contentIds, ...metadata } = raw
-  const doc: PixelDocument = { ...metadata, contents }
+  if (raw.references !== undefined && (!Array.isArray(raw.references) || raw.references.length > 32)) throw new Error('项目参考图结构无效。')
+  const references: ReferenceImage[] | undefined = raw.references?.map((ref: ReferenceImage) => {
+    if (!ref || typeof ref.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(ref.id)) throw new Error('项目参考图标识无效。')
+    return { ...ref, bytes: files[`references/${ref.id}.image`] }
+  })
+  validateReferences(references)
+  const doc: PixelDocument = { ...metadata, contents, ...(references ? { references } : {}) }
   checkMemory(doc)
   return doc
 }

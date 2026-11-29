@@ -23,6 +23,8 @@ OWN-WORLD：中性炭灰画布、深灰面板、较亮灰控件、低饱和蓝�
 
 STORY：新建或导入图片，精确修整，复制动作帧，用洋葱皮检查，命名动作并一键导出。错误指向具体环节，长任务显示进度。
 
+图片导入扩展：导入窗口默认「原尺寸导入」，新素材按原图尺寸建立，颜色和透明度原样保留；当前画板的新图层按 1:1 居中放入，超出时明确提示裁切及完整保留的入口。转换模式单独呈现宽高、取景、采样与颜色选项，预览数据保留自身尺寸，更新完成后才允许应用。选择图片与取消导入保持当前编辑，仅在确认建立新素材时处理未保存修改。窗口延续中性双栏与紧凑按钮；短窗口滚动内容区域，保留模式选择、关闭与底部操作。
+
 FIRST VIEWPORT：38px 文件栏、34px 属性栏、44px 左工具栏；中央画布与底部平面缩放状态行；右侧 232px 调色板和图层同时显示，预览默认收起。动画帧格使用 56px 列宽与 26px 图层行。导出在右上，画笔大小与 Pixel-perfect 同行。
 
 FORM：seed:ca4379c3a961ea38。用户选择本轮 standing exit，原话“常规深色编辑器”；产品约束优先于赋值方向。联网重试后仍无挑战者及质量参考板。Aseprite 与 macOS 桌面控件作为已知工艺参照。
@@ -31,4 +33,36 @@ SIGNATURE：时间轴以连续帧格共享列选中态，当前帧与活动图�
 
 FINISH：unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
+## 参考图扩展
+
+THESIS：用户确认“可以”，批准在画布背后添加多张参考图，任意调整展示位置、大小和透明度。参考独立于像素图层。
+
+OWN-WORLD：继承常规桌面编辑器的中性深浅主题、232px 侧栏、系统字体和紧凑控件。只在调整模式显示矩形边界与四角手柄。
+
+STORY：展开右侧参考，添加 PNG/JPG/WebP，拖动位置、四角缩放或输入坐标尺寸；透明度默认 50%，可隐藏、替换和删除。完成调整恢复绘制。参考原图随 .pxdoc 保存，所有动画帧共用，不进入 PNG 或 Godot 导出。
+
+FIRST VIEWPORT：参考位于图层与预览之间，默认收起；展开后直接显示添加、文件行和选中项设置。工作区允许参考超出画板，缩放和平移保持对齐。
+
+FORM：seed: none (pinned)。用户要求“添加参考在画布背后，参考的展示大小和位置可以随意调整，以及透明度”，已批准沿用现有工作区和上述入口。
+
+SIGNATURE：显示变换保留原图；默认锁定比例，可关闭后拉伸。拖动/透明度实时预览，一次手势一次撤销；中心、适应画布、原始尺寸直接恢复定位。
+
+FINISH：unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
 用户已批准完整计划并要求直接编码，随后在方向确认中选择常规深色编辑器。采用 code-led 路径；替换旧视觉系统并保留编辑功能。
+
+## 动画导入与基准点扩展
+
+THESIS：在现有编辑工作区补全外部动画素材的导入与定位。用户已批准“按照你的优先级 开始补”：图集选格和按行建动作、PNG 序列批量导入、角色基准点；继承现有布局。
+
+OWN-WORLD：沿用已有深浅主题、系统字体、紧凑控件及低饱和选中边框；图集以可点击的网格覆盖真实像素，不引入装饰性图例。
+
+STORY：选择图集帧或多张 PNG，确认排序、动作和时长，按原尺寸建立可编辑动画；选择中心、脚底中心或自定义基准点，保存至项目并用于 Godot 场景定位。
+
+FIRST VIEWPORT：导入窗保留左预览、右设置和底部主操作。图集上方显示全选、清空及选中数，行名只在按行建动作时出现。序列显示文件列表、当前帧预览和公共画板尺寸。基准点在独立小窗口中显示十字定位及坐标。
+
+FORM：seed: none (pinned)。用户要求“按照你的优先级 开始补”，本轮是现有 Operate 表面的局部扩展。
+
+SIGNATURE：点选图集立即更新选中边框及帧数；序列保留 RGBA，大小不同时透明补齐；基准点与裁边、倍率和文档变换同步。检查在后台执行，避免反复打开关闭应用。
+
+FINISH：unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

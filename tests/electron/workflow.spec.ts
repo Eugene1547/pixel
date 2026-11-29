@@ -492,7 +492,10 @@ test('both themes and languages fit desktop windows and translate animation dial
   await page.screenshot({ path: join(review, 'light-en-export-1024.png') })
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('button', { name: 'Import image', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Image to pixels' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Import image' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Original size', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.screenshot({ path: join(review, 'light-en-original-1024.png') })
+  await page.getByRole('button', { name: 'Convert to pixels', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Apply pixel image', exact: true })).toBeEnabled()
   await page.screenshot({ path: join(review, 'light-en-convert-1024.png') })
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -556,10 +559,154 @@ test('drawing, selection, floating cancel, layers, undo and project round-trip',
   expect(await save()).toEqual(layered)
   expect(errors).toEqual([])
 })
-test('conversion cancellation, original colors, constrained palette and native clipboard', async () => {
+test('original import waits until apply to replace dirty work and preserves exact rectangular RGBA', async () => {
+  const source = { width: 17, height: 9, pixels: new Uint8ClampedArray(17 * 9 * 4) }
+  for (let i = 0; i < source.pixels.length; i += 4) source.pixels.set([201, i % 251, 79, (i / 4) % 256], i)
+  await writeFile(imagePath, encodePNG(source.pixels, source.width, source.height))
+  const p = await point(4, 4); await page.mouse.click(p.x, p.y)
+  await application.evaluate(({ dialog }) => {
+    ;(globalThis as any).discardRequests = 0
+    dialog.showMessageBox = (async () => { (globalThis as any).discardRequests++; return { response: 0, checkboxChecked: false } }) as any
+  })
+  await page.locator('.canvas-workspace').evaluate((node, bytes) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File([new Uint8Array(bytes)], 'input.png', { type: 'image/png' }))
+    node.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
+  }, [...encodePNG(source.pixels, source.width, source.height)])
+  await expect(page.getByRole('dialog', { name: '导入图片' })).toBeVisible()
+  expect(await application.evaluate(() => (globalThis as any).discardRequests)).toBe(0)
+  await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click()
   await page.getByRole('button', { name: '导入图片', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: '图片转像素' })).toBeVisible()
+  const dialog = page.getByRole('dialog', { name: '导入图片' })
+  await expect(dialog.getByRole('button', { name: '原尺寸导入', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('目标宽 px')).toHaveCount(0)
+  expect(await application.evaluate(() => (globalThis as any).discardRequests)).toBe(0)
+  await dialog.getByRole('button', { name: '导入图片', exact: true }).click()
+  await expect.poll(() => application.evaluate(() => (globalThis as any).discardRequests)).toBe(1)
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+  const kept = await save()
+  expect(kept.width).toBe(32)
+  expect(compositeFrame(kept, kept.frames[0].id)[(4 * 32 + 4) * 4 + 3]).toBe(255)
+  await page.getByRole('button', { name: '导入图片', exact: true }).click()
+  await mkdir(join(root, '.impeccable/review/image-import'), { recursive: true })
+  await page.screenshot({ path: join(root, '.impeccable/review/image-import/dark-zh-CN-1360-new.png') })
+  await page.getByRole('dialog').getByRole('button', { name: '导入图片', exact: true }).click()
+  const imported = await save()
+  expect([imported.width, imported.height, imported.paletteConstraint]).toEqual([17, 9, false])
+  expect(Object.values(imported.contents)[0]).toEqual(source.pixels)
+})
+
+for (const size of [[7, 5], [39, 35]]) test(`original layer import ${size.join('x')} keeps 1:1 pixels and needs one undo`, async () => {
+  const source = { width: size[0], height: size[1], pixels: new Uint8ClampedArray(size[0] * size[1] * 4) }
+  for (let i = 0; i < source.pixels.length; i += 4) source.pixels.set([i % 251, 89, 172, (i / 4) % 256], i)
+  await writeFile(imagePath, encodePNG(source.pixels, source.width, source.height))
+  const baseline = createDocument(32, 32, 'existing')
+  const first = baseline.frames[0].id, layer = baseline.layers[0].id
+  editablePixels(baseline, first, layer).set([20, 40, 60, 255])
+  const second = addFrame(baseline, first, 'link')
+  baseline.paletteConstraint = true
+  await writeFile(projectPath, serializeProject(baseline))
+  await menu('打开项目')
+  // Keep both a selection and unsaved pixels active when importing.
+  const p = await point(8, 8); await page.mouse.click(p.x, p.y)
+  await page.keyboard.press('w'); await page.mouse.click(p.x, p.y)
+  await application.evaluate(({ dialog }) => {
+    ;(globalThis as any).discardRequests = 0
+    dialog.showMessageBox = (async () => { (globalThis as any).discardRequests++; return { response: 0, checkboxChecked: false } }) as any
+  })
+  await page.getByRole('button', { name: '导入图片', exact: true }).click()
+  await page.getByLabel('导入位置').selectOption('layer')
+  if (source.width > 32) await expect(page.getByRole('status').filter({ hasText: '原图超出画板' })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '导入图片', exact: true }).click()
+  expect(await application.evaluate(() => (globalThis as any).discardRequests)).toBe(0)
+  const imported = await save(), importedLayer = imported.layers[1].id
+  expect([imported.width, imported.height, imported.layers.length]).toEqual([32, 32, 2])
+  expect(imported.palette).toEqual(baseline.palette)
+  expect(imported.paletteConstraint).toBe(true)
+  expect(imported.frames).toEqual(baseline.frames)
+  expect(imported.cels[first][layer]).toBe(imported.cels[second][layer])
+  expect(imported.cels[second][importedLayer]).toBeNull()
+  expect(imported.contents[imported.cels[first][layer]!].slice(0, 4)).toEqual(new Uint8ClampedArray([20, 40, 60, 255]))
+  const expected = new Uint8ClampedArray(32 * 32 * 4)
+  const offsetX = Math.round((32 - source.width) / 2), offsetY = Math.round((32 - source.height) / 2)
+  for (let y = 0; y < source.height; y++) for (let x = 0; x < source.width; x++) {
+    const dx = x + offsetX, dy = y + offsetY
+    if (dx >= 0 && dy >= 0 && dx < 32 && dy < 32) expected.set(source.pixels.slice((y * source.width + x) * 4, (y * source.width + x) * 4 + 4), (dy * 32 + dx) * 4)
+  }
+  expect(imported.contents[imported.cels[first][importedLayer]!]).toEqual(expected)
+  await page.getByRole('button', { name: '撤销 · ⌘Z', exact: true }).click()
+  const undone = await save()
+  expect(undone.layers).toHaveLength(1)
+  expect(undone.contents).toEqual(Object.fromEntries(Object.entries(imported.contents).filter(([id]) => id !== imported.cels[first][importedLayer])))
+})
+
+test('original import layouts fit both themes and locales; oversized images require conversion', async () => {
+  const review = join(root, '.impeccable/review/image-import')
+  await mkdir(review, { recursive: true })
+  for (const locale of ['zh-CN', 'en']) {
+    await setLocale(locale)
+    for (const theme of ['dark', 'light']) {
+      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.getByTestId('theme-toggle').click()
+      for (const width of [1360, 1024]) {
+        await application.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setSize(width, width === 1024 ? 680 : 900), width)
+        await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
+        await page.getByRole('button', { name: locale === 'en' ? 'Import image' : '导入图片', exact: true }).click()
+        await page.getByLabel(locale === 'en' ? 'Import into' : '导入位置').selectOption('layer')
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByRole('button', { name: locale === 'en' ? 'Import image' : '导入图片', exact: true })).toBeInViewport()
+        await expect(dialog.getByRole('button', { name: locale === 'en' ? 'Original size' : '原尺寸导入', exact: true })).toHaveAttribute('aria-pressed', 'true')
+        await page.screenshot({ path: join(review, `${theme}-${locale}-${width}-original.png`) })
+        await dialog.getByRole('button', { name: locale === 'en' ? 'Convert to pixels' : '转为像素图', exact: true }).click()
+        await expect(dialog.getByRole('button', { name: locale === 'en' ? 'Apply pixel image' : '应用像素图片', exact: true })).toBeEnabled()
+        await expect(dialog.getByRole('button', { name: locale === 'en' ? 'Apply pixel image' : '应用像素图片', exact: true })).toBeInViewport()
+        const range = dialog.locator('input[type="range"]')
+        await range.focus()
+        await page.keyboard.press('ArrowRight')
+        await expect(range).toBeFocused()
+        await expect(range).toHaveValue('1.05')
+        await expect(dialog.getByRole('button', { name: locale === 'en' ? 'Apply pixel image' : '应用像素图片', exact: true })).toBeEnabled()
+        const horizontalFit = await dialog.locator('.image-import-body').evaluate(node => ({
+          width: node.clientWidth, contentWidth: node.scrollWidth,
+          rangeRight: node.querySelector('input[type="range"]')!.getBoundingClientRect().right,
+          right: node.getBoundingClientRect().right
+        }))
+        expect(horizontalFit.contentWidth).toBe(horizontalFit.width)
+        expect(horizontalFit.rangeRight).toBeLessThanOrEqual(horizontalFit.right)
+        await page.screenshot({ path: join(review, `${theme}-${locale}-${width}-convert.png`) })
+        await dialog.getByRole('button', { name: locale === 'en' ? 'Cancel' : '取消', exact: true }).click()
+      }
+    }
+  }
+  await setLocale('zh-CN')
+  const pixels = new Uint8ClampedArray(1025 * 4); pixels.fill(255)
+  await writeFile(imagePath, encodePNG(pixels, 1025, 1))
+  await page.getByRole('button', { name: '导入图片', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('最大支持 1024')
+  await expect(page.getByRole('dialog').getByRole('button', { name: '导入图片', exact: true })).toBeDisabled()
+  await page.screenshot({ path: join(review, 'light-zh-CN-1024-limit.png') })
+  await page.getByRole('button', { name: '转为像素图', exact: true }).click()
+  await expect(page.getByRole('button', { name: '应用像素图片', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: '转为像素图', exact: true }).click()
+  await expect(page.getByRole('button', { name: '应用像素图片', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: '原尺寸导入', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: '导入图片', exact: true })).toBeDisabled()
+})
+
+test('conversion cancellation, original colors, constrained palette and native clipboard', async () => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.getByRole('button', { name: '导入图片', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '导入图片' })).toBeVisible()
+  await page.getByRole('button', { name: '转为像素图', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: '预览已更新' })).toBeVisible()
   await page.getByLabel('目标宽 px').fill('64')
+  await expect(page.locator('.conversion-stage canvas')).toHaveAttribute('width', '64')
+  await expect(page.getByRole('button', { name: '应用像素图片' })).toBeEnabled()
+  await page.getByLabel('目标宽 px').fill('12')
+  await expect(page.locator('.conversion-stage canvas')).toHaveAttribute('width', '12')
+  await page.getByLabel('目标宽 px').fill('48')
+  await page.getByLabel('目标宽 px').fill('16')
   await page.getByLabel('目标宽 px').fill('24')
   await expect(page.getByRole('button', { name: '应用像素图片' })).toBeEnabled()
   await mkdir(join(root, '.impeccable/review'), { recursive: true })
@@ -570,6 +717,7 @@ test('conversion cancellation, original colors, constrained palette and native c
   const sourceColors = new Set<string>(); for (let i = 0; i < source.pixels.length; i += 4) sourceColors.add([...source.pixels.slice(i, i + 4)].join(','))
   for (let i = 0; i < Object.values(original.contents)[0].length; i += 4) expect(sourceColors.has([...Object.values(original.contents)[0].slice(i, i + 4)].join(','))).toBe(true)
   await page.getByRole('button', { name: '导入图片', exact: true }).click()
+  await page.getByRole('button', { name: '转为像素图', exact: true }).click()
   await page.getByLabel('颜色模式').selectOption('palette')
   await expect(page.getByRole('button', { name: '应用像素图片' })).toBeEnabled()
   await page.getByRole('button', { name: '应用像素图片' }).click()
@@ -584,6 +732,7 @@ test('conversion cancellation, original colors, constrained palette and native c
   }, [...clipboardPNG])
   expect(copied?.width).toBe(1)
   expect(copied && [...copied.pixels]).toEqual(rgba)
+  expect(errors).toEqual([])
 })
 test('animation, native Godot export, remembered directory, and launch recovery', async () => {
   await menu('打开示例动画')

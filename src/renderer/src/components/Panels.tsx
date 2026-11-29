@@ -11,6 +11,7 @@ import { useEditor, foregroundHex, type Tool } from '../store'
 import { openFile, download, processCancelable } from '../services'
 import { IconButton, PixelPreview, Toggle, NumberField, Modal } from './common'
 import { ColorPicker } from './ColorPicker'
+import { ReferencePanel } from './ReferencePanel'
 
 const tools: { id: Tool; icon: typeof Pencil; name: string; key: string }[] = [
   { id: 'brush', icon: Pencil, name: '画笔', key: 'B' }, { id: 'eraser', icon: Eraser, name: '橡皮', key: 'E' },
@@ -91,6 +92,7 @@ export function SidePanel() {
     </div>
     </section>
     <section className="layers-section" aria-label={t("图层")}><LayerPanel /></section>
+    <ReferencePanel />
     <details className="preview-panel"><summary>{t("预览 ")}<span className="preview-summary-size">{s.doc.width} × {s.doc.height} px</span></summary>
       <div className="preview-toolbar"><span>{t("帧 ")}{s.doc.frames.findIndex(f => f.id === s.frameId) + 1}</span><select aria-label={t("预览倍率")} value={previewScale} onChange={e => setPreviewScale(+e.target.value)}><option value={1}>{t("1× 原始尺寸")}</option><option value={2}>2×</option><option value={4}>4×</option></select></div>
       <div className="preview-stage"><PixelPreview pixels={pixels} width={s.doc.width} height={s.doc.height} scale={previewScale} /></div>

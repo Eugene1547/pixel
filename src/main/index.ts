@@ -80,6 +80,36 @@ function installIPC(): void {
     applyPreferences(); createApplicationMenu()
     await atomicWrite(preferencesPath(), Buffer.from(JSON.stringify(preferences)))
   })
+  handle('file:open-references', async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ['openFile', 'multiSelections'], filters: [{ name: t('参考图'), extensions: ['png', 'jpg', 'jpeg', 'webp'] }] })
+    if (result.canceled) return []
+    if (result.filePaths.length > 32) throw new Error(t('一个项目最多添加 32 张参考图。'))
+    let total = 0
+    for (const path of result.filePaths) {
+      const info = await stat(path)
+      if (!info.isFile() || info.size > 32 * 1024 * 1024) throw new Error(t('单张参考图文件需在 32 MiB 以内。'))
+      total += info.size
+      if (total > 64 * 1024 * 1024) throw new Error(t('参考图文件合计需在 64 MiB 以内。'))
+    }
+    const files = []
+    for (const path of result.filePaths) files.push(await readSelected(path))
+    return files
+  })
+  handle('file:open-png-sequence', async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ['openFile', 'multiSelections'], filters: [{ name: t('PNG 序列'), extensions: ['png'] }] })
+    if (result.canceled) return []
+    if (!result.filePaths.length || result.filePaths.length > 4096) throw new Error(t('PNG 序列需要 1–4096 张图片。'))
+    let total = 0
+    for (const path of result.filePaths) {
+      const info = await stat(path)
+      if (!info.isFile() || !/\.png$/i.test(path)) throw new Error(t('请选择 PNG 图片。'))
+      total += info.size
+      if (total > 300 * 1024 * 1024) throw new Error(t('PNG 序列文件总大小超过 300 MiB。'))
+    }
+    const files = []
+    for (const path of result.filePaths) files.push(await readSelected(path))
+    return files
+  })
   handle('file:open', async (kind: string) => {
     const filters = kind === 'project' ? [{ name: t("像素项目与 Godot 动画"), extensions: ['pxdoc', 'tres', 'tscn'] }] :
       kind === 'image' ? [{ name: t("图片"), extensions: ['png', 'jpg', 'jpeg', 'webp'] }] : [{ name: 'JSON', extensions: ['json'] }]
@@ -230,11 +260,15 @@ function createApplicationMenu(): void {
       { label: t("新建画板"), accelerator: 'CmdOrCtrl+N', click: send('new') },
       { label: t("打开项目"), accelerator: 'CmdOrCtrl+O', click: send('open') },
       { label: t("导入图片"), accelerator: 'CmdOrCtrl+Shift+O', click: send('import') },
+      { label: t("导入动画图集"), click: send('sheet') },
+      { label: t("导入 PNG 序列"), click: send('sequence') },
       { type: 'separator' }, { label: t("保存项目"), accelerator: 'CmdOrCtrl+S', click: send('save') },
       { label: t("另存为"), accelerator: 'CmdOrCtrl+Shift+S', click: send('save-as') },
       { label: t("快速导出"), accelerator: 'CmdOrCtrl+Shift+E', click: send('export') }
     ] },
     { label: t("编辑"), submenu: [
+      { label: t("素材基准点"), click: send('pivot') },
+      { type: 'separator' },
       { label: t("撤销"), accelerator: 'CmdOrCtrl+Z', click: send('undo') },
       { label: t("重做"), accelerator: 'CmdOrCtrl+Shift+Z', click: send('redo') },
       { type: 'separator' }, { label: t("复制像素"), accelerator: 'CmdOrCtrl+C', click: send('copy') },

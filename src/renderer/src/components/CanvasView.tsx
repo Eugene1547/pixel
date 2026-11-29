@@ -1,6 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
-import type { Point } from '../../../shared/types'
+import type { Point, Rect, ReferenceImage } from '../../../shared/types'
+import { resizeReference, MAX_REFERENCE_SIZE, type ReferenceCorner } from '../../../core/reference'
 import { clipRect, compositeFrame, floodFill, linePoints, paintPath, perfectPath, rectFromPoints, shapePoints, translatePixels } from '../../../core/pixels'
 import { selected } from '../../../core/selection'
 import { useEditor, currentColor, pickColor, type Tool } from '../store'
@@ -10,12 +11,32 @@ import { usePreferences } from '../preferences'
 import { eyedropperCursor, fillCursor } from '../tool-cursors'
 
 interface Stroke { tool: Tool; start: Point; last: Point; points: Point[]; original: Uint8ClampedArray; preview?: Uint8ClampedArray; screen: Point; pan: Point }
-export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void }) {
+interface ReferenceGesture { id: string; start: Point; rect: Rect; corner?: ReferenceCorner; keepAspect: boolean }
+export function CanvasView({ onDropImage }: { onDropImage: (files: File[]) => void }) {
   const theme = usePreferences(s => s.theme)
   const state = useEditor(), { doc, frameId, zoom, pan } = state
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), stroke = useRef<Stroke | null>(null)
   const [size, setSize] = useState({ width: 640, height: 480 }), [cursor, setCursor] = useState<Point | null>(null), [revision, setRevision] = useState(0)
   const [altPressed, setAltPressed] = useState(false)
+  const referenceGesture = useRef<ReferenceGesture | null>(null), referenceImages = useRef(new Map<Uint8Array, ImageBitmap>())
+  const [referenceCursor, setReferenceCursor] = useState('default')
+  useEffect(() => {
+    let cancelled = false
+    const refs = doc.references ?? [], bytes = new Set(refs.map(ref => ref.bytes))
+    for (const [key, image] of referenceImages.current) if (!bytes.has(key)) { image.close(); referenceImages.current.delete(key) }
+    for (const ref of refs) if (!referenceImages.current.has(ref.bytes)) {
+      void createImageBitmap(new Blob([ref.bytes.slice().buffer], { type: ref.mime })).then(image => {
+        if (cancelled) { image.close(); return }
+        if (image.width !== ref.sourceWidth || image.height !== ref.sourceHeight) {
+          image.close(); useEditor.getState().notify(t('参考图尺寸与保存的数据不一致，请替换参考图。'), 'error'); return
+        }
+        referenceImages.current.set(ref.bytes, image); setRevision(r => r + 1)
+      }).catch(() => { if (!cancelled) useEditor.getState().notify(t('参考图无法显示，请替换为有效图片。'), 'error') })
+    }
+    return () => { cancelled = true }
+  }, [doc.references])
+  useEffect(() => () => { for (const image of referenceImages.current.values()) image.close(); referenceImages.current.clear() }, [])
+  useEffect(() => { if (!state.referenceEditing || state.referencePreview === null) referenceGesture.current = null }, [state.referenceEditing, state.referencePreview])
   useEffect(() => {
     const modifier = (event: KeyboardEvent) => setAltPressed(event.altKey)
     const reset = () => setAltPressed(false)
@@ -52,6 +73,19 @@ export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void 
       image.getContext('2d')!.putImageData(new ImageData(p, width, height), 0, 0)
       ctx.globalAlpha = opacity; ctx.drawImage(image, origin.x + x * zoom, origin.y + y * zoom, width * zoom, height * zoom); ctx.globalAlpha = 1
     }
+    const drawReferences = (clip = false) => {
+      ctx.save()
+      if (clip) { ctx.beginPath(); ctx.rect(origin.x, origin.y, doc.width * zoom, doc.height * zoom); ctx.clip() }
+      ctx.imageSmoothingEnabled = true
+      for (const ref of doc.references ?? []) {
+        const image = referenceImages.current.get(ref.bytes)
+        if (!ref.visible || !image) continue
+        const display = { ...ref, ...(state.referencePreview?.id === ref.id ? state.referencePreview.patch : {}) }
+        ctx.globalAlpha = display.opacity
+        ctx.drawImage(image, origin.x + display.x * zoom, origin.y + display.y * zoom, display.width * zoom, display.height * zoom)
+      }
+      ctx.restore()
+    }
     const main = compositeFrame(doc, frameId)
     if (stroke.current?.preview) {
       const cid = doc.cels[frameId]?.[state.layerId] ?? 'preview'
@@ -60,6 +94,7 @@ export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void 
     }
     if (state.tiled) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (x || y) draw(main, x * doc.width, y * doc.height, doc.width, doc.height, 0.32)
     ctx.fillStyle = ctx.createPattern(tile, 'repeat')!; ctx.fillRect(origin.x, origin.y, doc.width * zoom, doc.height * zoom)
+    drawReferences()
     if (state.onion && !state.playing) {
       const index = doc.frames.findIndex(f => f.id === frameId)
       for (let side = -1; side <= 1; side += 2) for (let distance = 1; distance <= (side < 0 ? state.onionBefore : state.onionAfter); distance++) {
@@ -77,6 +112,7 @@ export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void 
           const p = doc.contents[cid].slice(), r = float.sourceRect
           for (let y = Math.max(0, r.y); y < Math.min(doc.height, r.y + r.height); y++) for (let x = Math.max(0, r.x); x < Math.min(doc.width, r.x + r.width); x++) if (selected(r, x, y)) p.fill(0, (y * doc.width + x) * 4, (y * doc.width + x) * 4 + 4)
           ctx.fillStyle = ctx.createPattern(tile, 'repeat')!; ctx.fillRect(origin.x, origin.y, doc.width * zoom, doc.height * zoom)
+          drawReferences(true)
           draw(compositeFrame({ ...doc, contents: { ...doc.contents, [cid]: p } }, frameId))
         }
       }
@@ -107,11 +143,37 @@ export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void 
       } else ctx.strokeRect(origin.x + r.x * zoom, origin.y + r.y * zoom, r.width * zoom, r.height * zoom)
       ctx.restore()
     }
-    if (cursor && !altPressed && ['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(state.tool) && !state.playing) {
+    if (cursor && !state.referenceEditing && !altPressed && ['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(state.tool) && !state.playing) {
       const start = Math.floor((state.brushSize - 1) / 2); ctx.strokeStyle = token('--canvas-mark'); ctx.lineWidth = 1
       ctx.strokeRect(origin.x + (cursor.x - start) * zoom, origin.y + (cursor.y - start) * zoom, zoom * state.brushSize, zoom * state.brushSize)
     }
-  }, [doc, frameId, zoom, pan, size, state.grid, state.tiled, state.onion, state.onionBefore, state.onionAfter, state.onionOpacity, state.onionTint, state.playing, state.floating, state.selection, state.layerId, state.tool, state.brushSize, cursor, revision, theme, altPressed])
+    const selectedRef = doc.references?.find(ref => ref.id === state.referenceId && ref.visible)
+    if (state.referenceEditing && selectedRef) {
+      const display = { ...selectedRef, ...(state.referencePreview?.id === selectedRef.id ? state.referencePreview.patch : {}) }
+      const x = origin.x + display.x * zoom, y = origin.y + display.y * zoom, width = display.width * zoom, height = display.height * zoom
+      ctx.strokeStyle = token('--canvas-mark'); ctx.lineWidth = 1; ctx.strokeRect(x, y, width, height)
+      ctx.fillStyle = token('--panel')
+      for (const [xx, yy] of [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]) { ctx.fillRect(xx - 4, yy - 4, 8, 8); ctx.strokeRect(xx - 4, yy - 4, 8, 8) }
+    }
+  }, [doc, frameId, zoom, pan, size, state.grid, state.tiled, state.onion, state.onionBefore, state.onionAfter, state.onionOpacity, state.onionTint, state.playing, state.floating, state.selection, state.layerId, state.tool, state.brushSize, state.referenceId, state.referenceEditing, state.referencePreview, cursor, revision, theme, altPressed])
+  const referenceLocation = (event: React.PointerEvent) => {
+    const rect = canvas.current!.getBoundingClientRect()
+    return { x: (event.clientX - rect.left - origin.x) / zoom, y: (event.clientY - rect.top - origin.y) / zoom }
+  }
+  const referenceHit = (point: Point): { ref: ReferenceImage; corner?: ReferenceCorner } | null => {
+    const current = useEditor.getState(), refs = current.doc.references ?? []
+    const selectedRef = refs.find(ref => ref.id === current.referenceId && ref.visible)
+    if (selectedRef) {
+      const rect = { ...selectedRef, ...(current.referencePreview?.id === selectedRef.id ? current.referencePreview.patch : {}) }
+      for (const corner of ['nw', 'ne', 'sw', 'se'] as ReferenceCorner[]) {
+        const x = rect.x + (corner.includes('e') ? rect.width : 0), y = rect.y + (corner.includes('s') ? rect.height : 0)
+        if (Math.abs(point.x - x) <= 7 / zoom && Math.abs(point.y - y) <= 7 / zoom) return { ref: selectedRef, corner }
+      }
+      if (point.x >= rect.x && point.y >= rect.y && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height) return { ref: selectedRef }
+    }
+    const ref = [...refs].reverse().find(ref => ref.visible && point.x >= ref.x && point.y >= ref.y && point.x <= ref.x + ref.width && point.y <= ref.y + ref.height)
+    return ref ? { ref } : null
+  }
   const location = (event: React.PointerEvent) => {
     const rect = canvas.current!.getBoundingClientRect()
     return { x: Math.floor((event.clientX - rect.left - origin.x) / zoom), y: Math.floor((event.clientY - rect.top - origin.y) / zoom) }
@@ -131,6 +193,14 @@ export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void 
     const point = location(event), current = useEditor.getState()
     const tool = event.button === 1 ? 'pan' : event.altKey ? 'eyedropper' : current.tool
     if (tool === 'pan') { stroke.current = { tool, start: point, last: point, points: [], original: new Uint8ClampedArray(), screen: { x: event.clientX, y: event.clientY }, pan: current.pan }; return }
+    if (current.referenceEditing) {
+      const start = referenceLocation(event), hit = referenceHit(start)
+      if (hit) {
+        current.set({ referenceId: hit.ref.id, referencePreview: { id: hit.ref.id, patch: {} } })
+        referenceGesture.current = { id: hit.ref.id, start, rect: { x: hit.ref.x, y: hit.ref.y, width: hit.ref.width, height: hit.ref.height }, corner: hit.corner, keepAspect: hit.ref.keepAspect }
+      }
+      return
+    }
     if (point.x < 0 || point.y < 0 || point.x >= doc.width || point.y >= doc.height) return
     if (tool === 'eyedropper') { pickColor(point.x, point.y); return }
     if (current.playing) current.set({ playing: false })
@@ -152,6 +222,18 @@ export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void 
   const move = (event: React.PointerEvent<HTMLCanvasElement>) => {
     setAltPressed(event.altKey)
     const point = location(event); setCursor(point.x >= 0 && point.y >= 0 && point.x < doc.width && point.y < doc.height ? point : null)
+    const currentRef = useEditor.getState()
+    if (currentRef.referenceEditing) {
+      const p = referenceLocation(event), gesture = referenceGesture.current
+      if (gesture) {
+        const delta = { x: p.x - gesture.start.x, y: p.y - gesture.start.y }
+        const rect = gesture.corner ? resizeReference(gesture.rect, gesture.corner, delta, gesture.keepAspect) : { ...gesture.rect, x: gesture.rect.x + delta.x, y: gesture.rect.y + delta.y }
+        rect.x = Math.max(-MAX_REFERENCE_SIZE, Math.min(MAX_REFERENCE_SIZE, rect.x)); rect.y = Math.max(-MAX_REFERENCE_SIZE, Math.min(MAX_REFERENCE_SIZE, rect.y))
+        currentRef.set({ referencePreview: { id: gesture.id, patch: rect } }); return
+      }
+      const hit = referenceHit(p)
+      setReferenceCursor(hit?.corner ? ['nw', 'se'].includes(hit.corner) ? 'nwse-resize' : 'nesw-resize' : hit ? 'move' : 'default')
+    }
     const s = stroke.current; if (!s) return
     const current = useEditor.getState()
     if (s.tool === 'pan') current.set({ pan: { x: s.pan.x + event.clientX - s.screen.x, y: s.pan.y + event.clientY - s.screen.y } })
@@ -162,22 +244,30 @@ export function CanvasView({ onDropImage }: { onDropImage: (file: File) => void 
     } else drawStroke(s, point)
   }
   const up = () => {
+    const gesture = referenceGesture.current, current = useEditor.getState(), preview = current.referencePreview
+    referenceGesture.current = null
+    if (gesture && preview?.id === gesture.id) {
+      const changed = Object.entries(preview.patch).some(([key, value]) => gesture.rect[key as keyof Rect] !== value)
+      if (changed) current.transact(t('调整参考图'), doc => { const ref = doc.references?.find(ref => ref.id === gesture.id); if (ref) Object.assign(ref, preview.patch) })
+      current.set({ referencePreview: null })
+    }
     const s = stroke.current; stroke.current = null
     if (s?.preview && s.tool !== 'move') useEditor.getState().paintCommit(s.preview)
     if (s?.tool === 'move' && !useEditor.getState().floating) useEditor.getState().nudge(s.last.x - s.start.x, s.last.y - s.start.y)
     setRevision(r => r + 1)
   }
-  return <div className="canvas-workspace" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) onDropImage(file) }}>
+  return <div className="canvas-workspace" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const files = Array.from(e.dataTransfer.files); if (files.length) onDropImage(files) }}>
     <div className="canvas-stage" ref={host}>
     <div className="canvas-caption"><span>{doc.width} × {doc.height} px</span><span>{t("透明画布")}</span></div>
-    <canvas ref={canvas} tabIndex={0} aria-label={t("像素画布")} data-testid="editor-canvas" style={{ width: size.width, height: size.height, cursor: altPressed || state.tool === 'eyedropper' ? eyedropperCursor : state.tool === 'fill' ? fillCursor : state.tool === 'pan' ? 'grab' : 'crosshair' }} onPointerEnter={e => setAltPressed(e.altKey)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { stroke.current = null; setRevision(r => r + 1) }} onPointerLeave={() => setCursor(null)} onContextMenu={e => e.preventDefault()} onWheel={e => {
+    <canvas ref={canvas} tabIndex={0} aria-label={t("像素画布")} data-testid="editor-canvas" style={{ width: size.width, height: size.height, cursor: state.referenceEditing ? referenceCursor : altPressed || state.tool === 'eyedropper' ? eyedropperCursor : state.tool === 'fill' ? fillCursor : state.tool === 'pan' ? 'grab' : 'crosshair' }} onPointerEnter={e => setAltPressed(e.altKey)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { stroke.current = null; referenceGesture.current = null; state.set({ referencePreview: null }); setRevision(r => r + 1) }} onPointerLeave={() => setCursor(null)} onContextMenu={e => e.preventDefault()} onWheel={e => {
       if (e.ctrlKey || e.metaKey) {
         const next = Math.max(0.25, Math.min(64, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)))
         state.set({ zoom: next })
       } else state.set({ pan: { x: pan.x - e.deltaX, y: pan.y - e.deltaY } })
     }} />
     {state.floating && <div className="floating-actions"><span>{t("浮动选区")}</span><button onClick={state.cancelFloating}>{t("取消 Esc")}</button><button className="primary" onClick={state.confirmFloating}>{t("确认 Enter")}</button></div>}
-    {doc.frames.length === 1 && Object.keys(doc.contents).length === 0 && size.height > doc.height * zoom + 100 && <div className="canvas-hint">{t("绘制像素，或拖入图片")}</div>}
+    {state.referenceEditing && <div className="floating-actions reference-adjust-actions"><span>{t('调整参考')} · {doc.references?.find(ref => ref.id === state.referenceId)?.name}</span><button onClick={() => state.set({ referenceEditing: false })}>{t('完成调整')}</button></div>}
+    {!doc.references?.length && doc.frames.length === 1 && Object.keys(doc.contents).length === 0 && size.height > doc.height * zoom + 100 && <div className="canvas-hint">{t("绘制像素，或拖入图片")}</div>}
     </div>
     <div className="canvas-view-controls">
       <span className="coordinate">{cursor ? `${cursor.x}, ${cursor.y}` : '—'} px</span><span className="spacer" />

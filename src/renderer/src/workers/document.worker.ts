@@ -4,6 +4,7 @@ import { importGrid, importAsepriteSheet } from '../../../core/sheet-import'
 import { remapDocument } from '../../../core/recolor'
 import { setLocale } from '../../../shared/i18n'
 import { importGodot } from '../../../core/godot-import'
+import { decodeSequence, importSequence } from '../../../core/sequence-import'
 
 self.onmessage = (event: MessageEvent) => {
   const { id, action, args } = event.data
@@ -13,6 +14,8 @@ self.onmessage = (event: MessageEvent) => {
       action === 'decode' ? deserializeProject(args.bytes) :
       action === 'grid' ? importGrid(args.source, args.grid) :
       action === 'aseprite' ? importAsepriteSheet(args.source, args.json) :
+      action === 'sequence-decode' ? decodeSequence(args.files, (stage, progress) => self.postMessage({ id, stage, progress })) :
+      action === 'sequence' ? importSequence(args.sources, args.settings) :
       action === 'godot' ? importGodot(args.bundle) :
       action === 'recolor' ? (() => { remapDocument(args.doc, args.frames); return args.doc })() :
       buildExport(args.doc, args.settings, args.context, (stage, progress) => self.postMessage({ id, stage, progress }))
