@@ -53,12 +53,17 @@ export function perfectPath(points: Point[]): Point[] {
   return result
 }
 export interface PaintOptions {
-  color: Color; size: number; erase?: boolean; selection?: Selection | null; alphaLock?: boolean
+  color: Color; size: number; opacity?: number; erase?: boolean; selection?: Selection | null; alphaLock?: boolean
+}
+function paintColor(options: PaintOptions): Color {
+  return [options.color[0], options.color[1], options.color[2], options.color[3] * Math.max(0, Math.min(1, options.opacity ?? 1))]
 }
 export function paintPath(
   original: Uint8ClampedArray, width: number, height: number, points: Point[], options: PaintOptions
 ): Uint8ClampedArray {
   const output = original.slice(), visited = new Set<number>(), start = -Math.floor((options.size - 1) / 2)
+  const opacity = Math.max(0, Math.min(1, options.opacity ?? 1)), color = paintColor(options)
+  if (!opacity) return output
   for (const point of points) for (let yy = 0; yy < options.size; yy++) for (let xx = 0; xx < options.size; xx++) {
     const x = point.x + start + xx, y = point.y + start + yy
     if (x < 0 || y < 0 || x >= width || y >= height || !contains(options.selection ?? null, x, y)) continue
@@ -66,9 +71,12 @@ export function paintPath(
     if (visited.has(index) || (options.alphaLock && !original[index + 3])) continue
     visited.add(index)
     if (options.erase) {
-      if (!options.alphaLock) output.fill(0, index, index + 4)
+      if (!options.alphaLock) {
+        output[index + 3] = original[index + 3] * (1 - opacity)
+        if (!output[index + 3]) output.fill(0, index, index + 4)
+      }
     } else {
-      blend(output, index, options.color)
+      blend(output, index, color)
       if (options.alphaLock) output[index + 3] = original[index + 3]
     }
   }
@@ -79,15 +87,16 @@ export function floodFill(
 ): Uint8ClampedArray {
   if (point.x < 0 || point.y < 0 || point.x >= width || point.y >= height || !contains(options.selection ?? null, point.x, point.y)) return original.slice()
   const start = (point.y * width + point.x) * 4
-  const color = original.slice(start, start + 4), visited = new Uint8Array(width * height)
+  const color = original.slice(start, start + 4), visited = new Uint8Array(width * height), ink = paintColor(options)
   const stack = [point.y * width + point.x], output = original.slice()
+  if (!ink[3]) return output
   while (stack.length) {
     const index = stack.pop()!, x = index % width, y = Math.floor(index / width), at = index * 4
     if (visited[index]) continue
     visited[index] = 1
     if (!contains(options.selection ?? null, x, y) || (options.alphaLock && !original[at + 3]) ||
       !color.every((v, k) => original[at + k] === v)) continue
-    blend(output, at, options.color)
+    blend(output, at, ink)
     if (options.alphaLock) output[at + 3] = original[at + 3]
     if (x > 0) stack.push(index - 1)
     if (x + 1 < width) stack.push(index + 1)

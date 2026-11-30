@@ -25,6 +25,10 @@ interface EditorState {
   referencePreview: { id: string; patch: Partial<Pick<ReferenceImage, 'x' | 'y' | 'width' | 'height' | 'opacity'>> } | null
   color: string
   brushSize: number
+  paintOpacity: number
+  eraserOpacity: number
+  spacePan: boolean
+  pointerArea: 'canvas' | 'timeline' | null
   perfect: boolean
   filled: boolean
   selection: Selection | null
@@ -72,7 +76,7 @@ interface EditorState {
   nudge: (dx: number, dy: number) => void
   flip: (axis: 'x' | 'y') => void
   rotate: () => void
-  resize: (width: number, height: number, resample: boolean, anchorX: number, anchorY: number) => void
+  resize: (width: number, height: number, resample: boolean, anchorX: number, anchorY: number) => boolean
   deletePixels: () => void
   copyPixels: (cut?: boolean) => { pixels: Uint8ClampedArray; width: number; height: number } | null
   pastePixels: (pixels: Uint8ClampedArray, width: number, height: number) => void
@@ -110,6 +114,7 @@ function transform(state: EditorState, label: string, fn: (pixels: Uint8ClampedA
 export const useEditor = create<EditorState>((set, get) => ({
   doc: initial, path: null, savedDoc: initial, frameId: initial.frames[0].id, layerId: initial.layers[0].id,
   selectedFrames: [initial.frames[0].id], clipId: null, tool: 'brush', color: '#73bed3', brushSize: 1, perfect: true, filled: false,
+  paintOpacity: 1, eraserOpacity: 1, spacePan: false, pointerArea: null,
   referenceId: null, referenceEditing: false, referencePreview: null,
   selection: null, wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
   floating: null, zoom: 12, pan: { x: 0, y: 0 }, grid: true, tiled: false, timeline: false,
@@ -136,7 +141,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   load: (doc, path = null, saved = true) => set({
     doc, path, savedDoc: saved ? doc : null, frameId: doc.frames[0].id, layerId: doc.layers[doc.layers.length - 1].id,
     selectedFrames: [doc.frames[0].id], clipId: doc.clips[0]?.id ?? null, selection: null, wandSeed: null, floating: null, history: [], future: [],
-    playing: false, pan: { x: 0, y: 0 }, zoom: Math.max(1, Math.min(16, Math.floor(400 / Math.max(doc.width, doc.height)))), timeline: doc.frames.length > 1,
+    playing: false, spacePan: false, pan: { x: 0, y: 0 }, zoom: Math.max(1, Math.min(16, Math.floor(400 / Math.max(doc.width, doc.height)))), timeline: doc.frames.length > 1,
     referenceId: doc.references?.[0]?.id ?? null, referenceEditing: false, referencePreview: null
   }),
   undo: () => {
@@ -283,15 +288,24 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   resize: (width, height, resample, anchorX, anchorY) => {
     const state = get()
-    if (state.transact(resample ? '重采样素材' : '调整画布', doc => {
+    if (width === state.doc.width && height === state.doc.height) return true
+    const applied = state.transact(resample ? '重采样素材' : '调整画布', doc => {
       validateSize(width, height)
+      if (![anchorX, anchorY].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) throw new Error('原内容定位无效。')
       if (doc.layers.some(l => l.locked)) throw new Error('调整文档尺寸前请解锁所有图层。')
       if (Object.keys(doc.contents).length * width * height * 4 > 256 * 1024 * 1024) throw new Error('调整后像素内存超过预算。')
+      const dx = Math.round((width - doc.width) * anchorX), dy = Math.round((height - doc.height) * anchorY)
+      const scaleX = width / doc.width, scaleY = height / doc.height
       for (const [contentId, pixels] of Object.entries(doc.contents)) doc.contents[contentId] = resizePixels(pixels, doc.width, doc.height, width, height, resample, anchorX, anchorY)
-      if (doc.pivot) doc.pivot = resample ? { x: doc.pivot.x * width / doc.width, y: doc.pivot.y * height / doc.height } :
-        { x: doc.pivot.x + Math.round((width - doc.width) * anchorX), y: doc.pivot.y + Math.round((height - doc.height) * anchorY) }
+      if (doc.pivot) doc.pivot = resample ? { x: doc.pivot.x * scaleX, y: doc.pivot.y * scaleY } : { x: doc.pivot.x + dx, y: doc.pivot.y + dy }
+      for (const ref of doc.references ?? []) {
+        if (resample) { ref.x *= scaleX; ref.y *= scaleY; ref.width *= scaleX; ref.height *= scaleY }
+        else { ref.x += dx; ref.y += dy }
+      }
       doc.width = width; doc.height = height
-    })) set({ selection: null, pan: { x: 0, y: 0 } })
+    })
+    if (applied) set({ selection: null, pan: { x: 0, y: 0 }, referencePreview: null })
+    return applied
   },
   deletePixels: () => {
     const state = get()
@@ -331,6 +345,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   cancelFloating: () => set({ floating: null }),
   paintCommit: pixels => {
     const state = get()
+    const cid = state.doc.cels[state.frameId]?.[state.layerId], original = cid && state.doc.contents[cid]
+    if (pixels.every((value, i) => value === (original ? original[i] : 0))) return
     state.transact('像素绘制', doc => { editablePixels(doc, state.frameId, state.layerId).set(pixels) })
   },
   recolor: scope => {

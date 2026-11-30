@@ -8,10 +8,12 @@ import { extractPalette } from '../../../core/color'
 import type { PixelDocument } from '../../../shared/types'
 import type { RecolorScope } from '../../../core/recolor'
 import { useEditor, foregroundHex, type Tool } from '../store'
-import { openFile, download, processCancelable } from '../services'
+import { processCancelable } from '../services'
 import { IconButton, PixelPreview, Toggle, NumberField, Modal } from './common'
 import { ColorPicker } from './ColorPicker'
 import { ReferencePanel } from './ReferencePanel'
+import { PaletteLibraryControls } from './PaletteLibraryControls'
+import { ColorSmoothingDialog } from './ColorSmoothingDialog'
 
 const tools: { id: Tool; icon: typeof Pencil; name: string; key: string }[] = [
   { id: 'brush', icon: Pencil, name: '画笔', key: 'B' }, { id: 'eraser', icon: Eraser, name: '橡皮', key: 'E' },
@@ -23,16 +25,22 @@ const tools: { id: Tool; icon: typeof Pencil; name: string; key: string }[] = [
 export const toolKeys = Object.fromEntries(tools.map(t => [t.key.toLowerCase(), t.id])) as Record<string, Tool>
 export function ToolRail() {
   const state = useEditor()
-  return <nav className="tool-rail" aria-label={t("绘制工具")}>{tools.map((tool, i) => <div key={tool.id}>{i === 4 || i === 7 || i === 10 ? <div className="tool-separator" /> : null}<IconButton icon={tool.icon} label={`${t(tool.name)} · ${tool.key}`} active={state.tool === tool.id} onClick={() => state.set({ tool: tool.id })} data-testid={`tool-${tool.id}`} /></div>)}</nav>
+  return <nav className="tool-rail" aria-label={t("绘制工具")}>{tools.map((tool, i) => <div key={tool.id}>{i === 4 || i === 7 || i === 10 ? <div className="tool-separator" /> : null}<IconButton icon={tool.icon} label={`${t(tool.name)} · ${tool.key}`} active={(state.spacePan ? 'pan' : state.tool) === tool.id} onClick={() => state.set({ tool: tool.id })} data-testid={`tool-${tool.id}`} /></div>)}</nav>
 }
 export function ToolOptions() {
-  const s = useEditor()
+  const s = useEditor(), erasing = s.tool === 'eraser', opacity = erasing ? s.eraserOpacity : s.paintOpacity
+  const setOpacity = (value: number) => s.set({ [erasing ? 'eraserOpacity' : 'paintOpacity']: Math.max(0, Math.min(100, Math.round(value))) / 100 })
   return <div className="tool-options"><span className="tool-name">{t(tools.find(tool => tool.id === s.tool)?.name ?? '')}</span>
     {['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(s.tool) && <>
       <label className="inline-field">{t("大小 ")}<input aria-label={t("画笔大小")} type="number" min={1} max={32} value={s.brushSize} onChange={e => s.set({ brushSize: Math.max(1, Math.min(32, +e.target.value || 1)) })} /> px</label>
       {s.tool === 'brush' && <Toggle checked={s.perfect && s.brushSize === 1} disabled={s.brushSize !== 1} onChange={perfect => s.set({ perfect })}>Pixel-perfect{s.brushSize !== 1 && <span className="perfect-reason"> {t(" · 仅 1px")}</span>}</Toggle>}
       {['rectangle', 'ellipse'].includes(s.tool) && <Toggle checked={s.filled} onChange={filled => s.set({ filled })}>{t("实心")}</Toggle>}
     </>}
+    {['brush', 'eraser', 'fill', 'line', 'rectangle', 'ellipse'].includes(s.tool) && <div className="brush-opacity">
+      <span>{t('不透明度')}</span>
+      <input aria-label={t(erasing ? '擦除不透明度滑杆' : '绘制不透明度滑杆')} type="range" min={0} max={100} step={1} value={Math.round(opacity * 100)} onChange={e => setOpacity(+e.target.value)} />
+      <label className="inline-field"><input aria-label={t(erasing ? '擦除不透明度' : '绘制不透明度')} type="number" min={0} max={100} step={1} value={Math.round(opacity * 100)} onChange={e => setOpacity(+e.target.value)} />%</label>
+    </div>}
     {s.tool === 'eyedropper' && <Toggle checked={s.sampleLayer} onChange={sampleLayer => s.set({ sampleLayer })}>{t("仅取当前图层")}</Toggle>}
     {s.tool === 'wand' && <>
       <div className="button-group wand-modes" aria-label={t('选取模式')}>
@@ -57,28 +65,16 @@ export function ToolOptions() {
 export function SidePanel() {
   const s = useEditor(), [previewScale, setPreviewScale] = useState(1), [hex, setHex] = useState(s.color), [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [hexEditing, setHexEditing] = useState(false), [recolorScope, setRecolorScope] = useState<RecolorScope>('current'), [recolorOpen, setRecolorOpen] = useState(false)
+  const [smoothingOpen, setSmoothingOpen] = useState(false)
   const color = foregroundHex(s.doc, s.color)
   const pixels = useMemo(() => compositeFrame(s.doc, s.frameId), [s.doc, s.frameId])
   const changePalette = (palette: string[]) => s.transact(t("修改调色板"), doc => { if (!palette.length || palette.length > 256) throw new Error(t("调色板需要 1–256 种颜色。")); doc.palette = palette })
-  const importPalette = async () => {
-    try { const file = await openFile('palette'); if (!file) return
-      const value = JSON.parse(new TextDecoder().decode(file.bytes)), colors = Array.isArray(value) ? value : value.colors
-      if (!Array.isArray(colors) || !colors.every(c => typeof c === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c))) throw new Error(t("调色板格式需要 HEX 颜色数组，例如 [\"#172038\", \"#ffffff\"]。"))
-      changePalette(colors)
-    } catch (e) { s.notify(String(e), 'error') }
-  }
-  const savePalette = async () => {
-    try {
-      const bytes = new TextEncoder().encode(JSON.stringify({ colors: s.doc.palette }, null, 2))
-      if (window.desktop) await window.desktop.savePalette(bytes, `${s.doc.name}-palette.json`)
-      else download(bytes, 'palette.json')
-    } catch (e) { s.notify(String(e), 'error') }
-  }
   return <aside className="side-panel">
     <section aria-label={t("调色板")}>
     <div className="color-controls"><ColorPicker color={s.color} onChange={color => s.set({ color })} /></div>
-    <div className="panel-heading"><h2>{t("调色板 ")}<span className="panel-count">{s.doc.palette.length}</span></h2><div className="panel-heading-actions"><IconButton icon={Upload} label={t("导入调色板")} onClick={importPalette} /><IconButton icon={Download} label={t("导出调色板")} onClick={savePalette} /></div></div>
+    <div className="panel-heading"><h2>{t("调色板 ")}<span className="panel-count">{s.doc.palette.length}</span></h2><button className="color-smoothing-entry" onClick={() => { s.set({ playing: false }); setSmoothingOpen(true) }}>{t('颜色平滑')}</button></div>
     <div className="palette-panel">
+      <PaletteLibraryControls />
       <div className="current-color"><input aria-label={t("颜色选择器")} type="color" value={color.slice(0, 7)} onChange={e => s.set({ color: e.target.value })} /><input aria-label={t("HEX 颜色")} value={hexEditing ? hex : color} onFocus={() => { setHex(color); setHexEditing(true) }} onChange={e => setHex(e.target.value)} onBlur={() => { if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)) s.set({ color: hex }); setHexEditing(false) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /><IconButton icon={Plus} label={t("加入当前颜色")} onClick={() => { if (!s.doc.palette.includes(s.color)) changePalette([...s.doc.palette, s.color]) }} /></div>
       {s.doc.paletteConstraint && color.toLowerCase().slice(0, 7) !== s.color.toLowerCase().slice(0, 7) && <p className="color-match">{t("输入 ")}{s.color} {t(" · 已匹配调色板")}</p>}
       <div className="swatches">{s.doc.palette.map((swatch, index) => <button key={`${swatch}-${index}`} aria-label={t("\u989C\u8272 {0}", [swatch])} className={color.toLowerCase() === swatch.toLowerCase() ? 'selected' : ''} style={{ background: swatch }} data-tooltip={t("{0} \u00B7 \u53F3\u952E\u79FB\u9664", [swatch])} onClick={() => { s.set({ color: swatch }); setEditingIndex(index) }} onContextMenu={e => { e.preventDefault(); changePalette(s.doc.palette.filter((_, i) => i !== index)); setEditingIndex(null) }} />)}</div>
@@ -98,6 +94,7 @@ export function SidePanel() {
       <div className="preview-stage"><PixelPreview pixels={pixels} width={s.doc.width} height={s.doc.height} scale={previewScale} /></div>
     </details>
     {recolorOpen && <RecolorDialog scope={recolorScope} onClose={() => setRecolorOpen(false)} />}
+    {smoothingOpen && <ColorSmoothingDialog onClose={() => setSmoothingOpen(false)} />}
   </aside>
 }
 function RecolorDialog({ scope, onClose }: { scope: RecolorScope; onClose: () => void }) {
@@ -165,7 +162,7 @@ export function Timeline() {
   const duration = s.playing ? frame.durationMs : durations.size === 1 ? [...durations][0] : ''
   const jump = (amount: number) => { const index = s.doc.frames.findIndex(f => f.id === s.frameId); s.chooseFrame(s.doc.frames[(index + amount + s.doc.frames.length) % s.doc.frames.length].id) }
   return <>
-    <div className={`timeline ${s.timeline ? 'expanded' : ''}`}>
+    <div className={`timeline ${s.timeline ? 'expanded' : ''}`} onPointerEnter={() => s.set({ pointerArea: 'timeline' })} onPointerLeave={() => s.set({ pointerArea: null })}>
       <div className="timeline-heading">
         <button className="timeline-toggle" onClick={() => s.set({ timeline: !s.timeline })}><Layers size={16} /> {t(" 动画时间轴 ")}{s.timeline ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</button>
 <span className="timeline-summary">{t('{0} 帧', [s.doc.frames.length])} · {s.doc.frames.reduce((n, f) => n + f.durationMs, 0)} ms</span>

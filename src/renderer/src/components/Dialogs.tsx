@@ -12,15 +12,24 @@ import { openFile, processDocument, processCancelable, writeExport, type TaskHan
 import { Modal, NumberField, PixelPreview, Toggle } from './common'
 
 export function SizeDialog({ mode, onClose }: { mode: 'new' | 'resize'; onClose: () => void }) {
-  const s = useEditor(), [width, setWidth] = useState(mode === 'new' ? 32 : s.doc.width), [height, setHeight] = useState(mode === 'new' ? 32 : s.doc.height), [name, setName] = useState(t("未命名素材")), [resample, setResample] = useState(false), [anchor, setAnchor] = useState('0.5,0.5')
-  return <Modal title={mode === 'new' ? t("新建画板") : t("调整素材尺寸")} onClose={onClose}>
+  const s = useEditor(), [width, setWidth] = useState(mode === 'new' ? 32 : s.doc.width), [height, setHeight] = useState(mode === 'new' ? 32 : s.doc.height), [name, setName] = useState(t("未命名素材")), [resample, setResample] = useState(false), [anchor, setAnchor] = useState('0.5,0.5'), [error, setError] = useState('')
+  const cropping = mode === 'resize' && !resample && (width < s.doc.width || height < s.doc.height)
+  return <Modal title={mode === 'new' ? t("新建画板") : t("画布尺寸")} onClose={onClose}>
     {mode === 'new' && <label className="field"><span>{t("素材名称")}</span><input value={name} onChange={e => setName(e.target.value.slice(0, 80))} /></label>}
     <div className="size-presets">{[16, 24, 32, 48, 64, 128, 256].map(n => <button key={n} className={width === n && height === n ? 'active' : ''} onClick={() => { setWidth(n); setHeight(n) }}>{n}</button>)}</div>
     <div className="field-row"><NumberField label={t("宽度 px")} value={width} onChange={setWidth} /><NumberField label={t("高度 px")} value={height} onChange={setHeight} /></div>
-    {mode === 'resize' && <><Toggle checked={resample} onChange={setResample}>{t("最近邻重采样内容")}</Toggle>{!resample && <label className="field"><span>{t("原内容定位")}</span><select value={anchor} onChange={e => setAnchor(e.target.value)}><option value="0.5,0.5">{t("中心")}</option><option value="0,0">{t("左上")}</option><option value="1,0">{t("右上")}</option><option value="0,1">{t("左下")}</option><option value="1,1">{t("右下")}</option></select></label>}</>}
-    <p className="subtle">{t('素材像素尺寸：{0} × {1}。可在编辑时放大查看。', [width, height])}</p>
+    {mode === 'resize' && <><Toggle checked={resample} onChange={setResample}>{t("缩放内容 · 最近邻")}</Toggle>{!resample && <label className="field"><span>{t("原内容定位")}</span><select value={anchor} onChange={e => setAnchor(e.target.value)}>{[['0,0', '左上'], ['0.5,0', '上方'], ['1,0', '右上'], ['0,0.5', '左侧'], ['0.5,0.5', '中心'], ['1,0.5', '右侧'], ['0,1', '左下'], ['0.5,1', '下方'], ['1,1', '右下']].map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label>}
+      <p className="subtle">{resample ? t('缩放所有帧与图层的像素内容。') : t('保留像素原大小，新增区域透明。所有帧与图层同时调整。')}</p>
+      {cropping && <p className="size-crop-warning" role="status">{t('超出新画布的像素将被裁切，可撤销。')}</p>}
+    </>}
+    <p className="subtle">{mode === 'resize' ? t('画布：{0} × {1} → {2} × {3} px', [s.doc.width, s.doc.height, width, height]) : t('素材像素尺寸：{0} × {1}。可在编辑时放大查看。', [width, height])}</p>
+    {error && <p className="error-text" role="alert">{error}</p>}
     <div className="modal-footer"><button onClick={onClose}>{t("取消")}</button><button className="primary" onClick={() => {
-      try { if (mode === 'new') s.load(createDocument(width, height, name.trim() || t("未命名素材")), null, false); else s.resize(width, height, resample, ...anchor.split(',').map(Number) as [number, number]); onClose() } catch (e) { s.notify(String(e), 'error') }
+      try {
+        if (mode === 'new') s.load(createDocument(width, height, name.trim() || t("未命名素材")), null, false)
+        else if (!s.resize(width, height, resample, ...anchor.split(',').map(Number) as [number, number])) { setError(errorText(useEditor.getState().notice?.message ?? t('画布尺寸调整失败。'))); return }
+        onClose()
+      } catch (e) { setError(errorText(e)) }
     }}>{mode === 'new' ? t("创建画板") : t("应用尺寸")}</button></div>
   </Modal>
 }

@@ -6,6 +6,7 @@ import { readFile, writeFile, rename, mkdir, rm, stat } from 'node:fs/promises'
 import type { ExportFile } from '../shared/types'
 import { decodePNG } from '../core/png'
 import { readGodotFiles } from './godot-files'
+import { EMPTY_PALETTE_LIBRARY, MAX_PALETTE_FILE_BYTES, validatePaletteLibrary } from '../shared/palette-library'
 
 let window: BrowserWindow | null = null
 let dirty = false, closing = false
@@ -16,6 +17,7 @@ const statePath = () => join(app.getPath('userData'), 'recent.json')
 const directoriesPath = () => join(app.getPath('userData'), 'directories.json')
 const recoveryPath = () => join(app.getPath('userData'), 'recovery.pxdoc')
 const preferencesPath = () => join(app.getPath('userData'), 'preferences.json')
+const palettesPath = () => join(app.getPath('userData'), 'palettes.json')
 let preferences: Preferences = { ...DEFAULT_PREFERENCES }
 
 function applyPreferences(): void {
@@ -74,6 +76,19 @@ function installIPC(): void {
     })
   }
   handle('preferences:get', () => preferences)
+  handle('palettes:get', async () => {
+    try {
+      if ((await stat(palettesPath())).size > MAX_PALETTE_FILE_BYTES) throw new Error(t('色板文件超过 1 MiB，请选择较小的 JSON 文件。'))
+      return validatePaletteLibrary(JSON.parse(await readFile(palettesPath(), 'utf8')))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return EMPTY_PALETTE_LIBRARY
+      throw error
+    }
+  })
+  handle('palettes:set', async (value: unknown) => {
+    const library = validatePaletteLibrary(value)
+    await atomicWrite(palettesPath(), Buffer.from(JSON.stringify(library)))
+  })
   handle('preferences:set', async (value: unknown) => {
     if (!validPreferences(value)) throw new Error('Invalid preferences')
     preferences = { theme: value.theme, locale: value.locale }

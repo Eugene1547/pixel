@@ -81,6 +81,8 @@ export interface DesktopAPI {
   readonly platform: string
   getPreferences(): Promise<import('./i18n').Preferences>
   setPreferences(value: import('./i18n').Preferences): Promise<void>
+  getPaletteLibrary(): Promise<import('./palette-library').PaletteLibrary>
+  setPaletteLibrary(value: import('./palette-library').PaletteLibrary): Promise<void>
   openFile(kind: 'project' | 'image' | 'palette' | 'json'): Promise<DialogFile | null>
   openPNGSequence(): Promise<DialogFile[]>
   openReferenceImages(): Promise<DialogFile[]>

@@ -195,7 +195,12 @@ export default function App() {
       else if (k === 'escape') { current.cancelFloating(); current.set({ selection: null, playing: false, referenceEditing: false }) }
       else if (k === 'enter' && current.referenceEditing && !target?.closest('button, summary, a, input, select, textarea, [role="button"]')) { e.preventDefault(); current.set({ referenceEditing: false }) }
       else if (k === 'enter' && current.floating) { e.preventDefault(); current.confirmFloating() }
-      else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && !current.floating) current.set({ playing: !current.playing, timeline: true }) }
+      else if (e.code === 'Space') {
+        if (current.spacePan) { e.preventDefault(); return }
+        const area = current.pointerArea ?? (target?.closest('.timeline') ? 'timeline' : target?.closest('.canvas-workspace') ? 'canvas' : null)
+        if (area === 'canvas') { e.preventDefault(); if (!e.repeat) current.set({ spacePan: true }) }
+        else if (area === 'timeline') { e.preventDefault(); if (!e.repeat && !current.floating) current.set({ playing: !current.playing, timeline: true }) }
+      }
       else if (k === 'backspace' || k === 'delete') {
         e.preventDefault()
         if (current.referenceEditing && current.referenceId) {
@@ -210,7 +215,12 @@ export default function App() {
       }
       else if (k === ',' || k === '.') { const index = current.doc.frames.findIndex(f => f.id === current.frameId); current.chooseFrame(current.doc.frames[(index + (k === ',' ? -1 : 1) + current.doc.frames.length) % current.doc.frames.length].id) }
     }
-    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
+    const release = (e: KeyboardEvent) => { if (e.code === 'Space') useEditor.getState().set({ spacePan: false }) }
+    const blur = () => useEditor.getState().set({ spacePan: false, pointerArea: null })
+    window.addEventListener('keydown', key)
+    window.addEventListener('keyup', release)
+    window.addEventListener('blur', blur)
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', release); window.removeEventListener('blur', blur) }
   }, [modal, recovery, menu])
   useEffect(() => { if (!s.notice || s.notice.kind === 'error') return; const timer = setTimeout(() => s.set({ notice: null }), 5000); return () => clearTimeout(timer) }, [s.notice])
   const drop = async (files: File[]) => {
@@ -234,10 +244,10 @@ export default function App() {
         <button className="theme-control" aria-label={t('界面主题')} data-tooltip={t(preferences.theme === 'dark' ? '深色 · 切换到浅色' : '浅色 · 切换到深色')} data-testid="theme-toggle" onClick={() => preferences.change({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })}>{preferences.theme === 'dark' ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}</button>
         <button className="language-control" aria-label={t('界面语言')} data-tooltip={preferences.locale === 'zh-CN' ? '切换到 English' : 'Switch to 中文'} data-testid="locale-toggle" onClick={() => preferences.change({ locale: preferences.locale === 'zh-CN' ? 'en' : 'zh-CN' })}>{preferences.locale === 'zh-CN' ? '中' : 'EN'}</button>
       </div>
-      {menu && <><div className="menu-shield" onClick={closeMenu} /><div ref={fileMenuRef} id="file-menu" className="file-menu" role="menu" onKeyDown={menuKey}>{[['new', t("新建画板"), '⌘N'], ['open', t("打开项目"), '⌘O'], ['import', t("导入图片"), '⌘⇧O'], ['sheet', t("导入动画图集"), ''], ['sequence', t("导入 PNG 序列"), ''], ['pivot', t("素材基准点"), ''], ['resize', t("调整素材尺寸"), ''], ['save', t("保存项目"), '⌘S'], ['save-as', t("另存为…"), '⌘⇧S'], ['example', t("打开示例动画"), ''], ['help', t("快捷键与 Godot 使用"), '']].map(([action, text, key]) => <button key={action} role="menuitem" tabIndex={-1} onClick={() => actions.current(action)}>{text}<span>{shortcutHint(key)}</span></button>)}{recent.length > 0 && <><div className="menu-section">{t("最近项目")}</div>{recent.map(path => <button key={path} role="menuitem" tabIndex={-1} title={path} onClick={() => { closeMenu(); void loadFile(path) }}>{path.split(/[\\/]/).pop()}</button>)}</>}</div></>}
+      {menu && <><div className="menu-shield" onClick={closeMenu} /><div ref={fileMenuRef} id="file-menu" className="file-menu" role="menu" onKeyDown={menuKey}>{[['new', t("新建画板"), '⌘N'], ['open', t("打开项目"), '⌘O'], ['import', t("导入图片"), '⌘⇧O'], ['sheet', t("导入动画图集"), ''], ['sequence', t("导入 PNG 序列"), ''], ['pivot', t("素材基准点"), ''], ['resize', t("画布尺寸"), ''], ['save', t("保存项目"), '⌘S'], ['save-as', t("另存为…"), '⌘⇧S'], ['example', t("打开示例动画"), ''], ['help', t("快捷键与 Godot 使用"), '']].map(([action, text, key]) => <button key={action} role="menuitem" tabIndex={-1} onClick={() => actions.current(action)}>{text}<span>{shortcutHint(key)}</span></button>)}{recent.length > 0 && <><div className="menu-section">{t("最近项目")}</div>{recent.map(path => <button key={path} role="menuitem" tabIndex={-1} title={path} onClick={() => { closeMenu(); void loadFile(path) }}>{path.split(/[\\/]/).pop()}</button>)}</>}</div></>}
     </header>
     <ToolOptions />
-    <main className="workspace"><ToolRail /><div className="editor-column"><CanvasView onDropImage={file => { void drop(file) }} /><Timeline /></div><SidePanel /></main>
+    <main className="workspace"><ToolRail /><div className="editor-column"><CanvasView onResize={() => actions.current('resize')} onDropImage={file => { void drop(file) }} /><Timeline /></div><SidePanel /></main>
     <footer className="status-bar"><span>{s.doc.layers.find(l => l.id === s.layerId)?.name} {t(" · 帧 ")}{s.doc.frames.findIndex(f => f.id === s.frameId) + 1}</span>{s.selection && <span>{s.selection.mask ? t('已选 {0} px', [selectionCount(s.selection)]) : t("\u9009\u533A {0} \u00D7 {1}", [s.selection.width, s.selection.height])}</span>}<span className="spacer" /><span>{dirty ? t("有未保存修改 · 自动恢复已开启") : t("项目已保存")}</span><IconButton icon={CircleHelp} label={t("快捷键与帮助")} onClick={() => setModal('help')} /></footer>
     <TooltipHost />
     {s.notice && <div className={`toast ${s.notice.kind}`} role={s.notice.kind === 'error' ? 'alert' : 'status'}>{s.notice.kind === 'error' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}<span>{errorText(s.notice.message)}</span><IconButton icon={X} label={t("关闭提示")} onClick={() => s.set({ notice: null })} /></div>}
@@ -248,8 +258,8 @@ export default function App() {
     {modal === 'pivot' && <PivotDialog onClose={close} />}
     {modal === 'export' && <ExportDialog onClose={close} onBusy={setTask} />}
     {modal === 'help' && <Modal title={t("快捷键与 Godot 使用")} onClose={close} focusStart>
-      <div className="animation-guide"><h3>{t('如何绘制多帧')}</h3><p>{t('1. 展开底部「动画时间轴」，在第 1 帧画好素材。')}</p><p>{t('2. 点击「复制帧」。新帧自动选中，修改它不会影响前一帧。')}</p><p>{t('3. 开启「洋葱皮」，参考前一帧；重复复制并改动，形成动作。')}</p><p>{t('4. 先用 100 ms（10 FPS），点击播放或按空格预览。')}</p><p className="subtle">{t('空白帧从零开始；链接复制共享像素，修改会同步到链接帧。')}</p></div>
-      <div className="help-keys">{[[t("画笔 / 橡皮 / 填充"), 'B / E / F'], [t("选区 / 移动 / 吸管"), 'M / V / I'], [t('魔法选取'), 'W'], [t("直线 / 矩形 / 椭圆"), 'L / R / O'], [t("拖动画布"), t("H / 鼠标中键拖动")], [t("缩放 / 适应画布"), t("⌘ + 滚轮 / 0")], [t("位移 1px / 2px"), t("方向键 / Shift + 方向键")], [t("播放 / 暂停"), t('空格')], [t('撤销 / 重做'), '⌘Z / ⌘⇧Z'], [t("确认 / 取消浮动选区"), 'Enter / Esc'], [t("上一帧 / 下一帧"), ', / .'], [t("保存 / 快速导出"), '⌘S / ⌘⇧E']].map(([label, key]) => <div key={label}><span>{label}</span><kbd>{shortcutHint(key)}</kbd></div>)}</div>
+      <div className="animation-guide"><h3>{t('如何绘制多帧')}</h3><p>{t('1. 展开底部「动画时间轴」，在第 1 帧画好素材。')}</p><p>{t('2. 点击「复制帧」。新帧自动选中，修改它不会影响前一帧。')}</p><p>{t('3. 开启「洋葱皮」，参考前一帧；重复复制并改动，形成动作。')}</p><p>{t('4. 先用 100 ms（10 FPS），点击播放，或在时间轴按空格预览。')}</p><p className="subtle">{t('空白帧从零开始；链接复制共享像素，修改会同步到链接帧。')}</p></div>
+      <div className="help-keys">{[[t("画笔 / 橡皮 / 填充"), 'B / E / F'], [t("选区 / 移动 / 吸管"), 'M / V / I'], [t('魔法选取'), 'W'], [t("直线 / 矩形 / 椭圆"), 'L / R / O'], [t("拖动画布"), t("画布：按住空格拖动 / H / 中键")], [t("缩放 / 适应画布"), t("⌘ + 滚轮 / 0")], [t("位移 1px / 2px"), t("方向键 / Shift + 方向键")], [t("播放 / 暂停"), t('时间轴：空格')], [t('撤销 / 重做'), '⌘Z / ⌘⇧Z'], [t("确认 / 取消浮动选区"), 'Enter / Esc'], [t("上一帧 / 下一帧"), ', / .'], [t("保存 / 快速导出"), '⌘S / ⌘⇧E']].map(([label, key]) => <div key={label}><span>{label}</span><kbd>{shortcutHint(key)}</kbd></div>)}</div>
       <p>{t('魔法选取：W 后点画布；连续同色选中相连区域，颜色范围选中同色像素。容差越大，包含的近似颜色越多。')}</p><p>{t('α 锁定透明像素：开启后只在已有像素上绘制，保留透明背景。')}</p>
       <p>{t('选中多帧后点「从选中帧建动作」，可命名为 idle、walk 等，再导出 Godot 动画。')}</p><p>{t("Godot 4：导出到项目目录，将 .tscn 拖入场景即可。也可把 .tres 指定到 AnimatedSprite2D 的 SpriteFrames。")}</p><p>{t('Godot：用「打开项目」选择 SpriteFrames .tres，或含单个 AnimatedSprite2D 的 .tscn。关联 PNG 必须保留在原项目中。')}</p><p className="subtle">{t("保存 .pxdoc 可继续编辑。图集 JSON 可还原动作；.aseprite 二进制文件不在支持范围。")}</p><div className="modal-footer"><button className="primary" onClick={close}>{t("知道了")}</button></div>
     </Modal>}

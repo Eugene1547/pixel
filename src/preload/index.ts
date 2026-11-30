@@ -5,6 +5,8 @@ const api: DesktopAPI = {
   platform: process.platform,
   getPreferences: () => ipcRenderer.invoke('preferences:get'),
   setPreferences: value => ipcRenderer.invoke('preferences:set', value),
+  getPaletteLibrary: () => ipcRenderer.invoke('palettes:get'),
+  setPaletteLibrary: value => ipcRenderer.invoke('palettes:set', value),
   openFile: kind => ipcRenderer.invoke('file:open', kind),
   openPNGSequence: () => ipcRenderer.invoke('file:open-png-sequence'),
   openReferenceImages: () => ipcRenderer.invoke('file:open-references'),
