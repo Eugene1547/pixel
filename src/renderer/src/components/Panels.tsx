@@ -1,7 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { shortcutHint } from '../../../shared/shortcuts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pencil, Eraser, PaintBucket, Pipette, Scan, WandSparkles, Move, Minus, Square, Circle, Hand, Plus, Trash2, Eye, EyeOff, Lock, LockOpen, Copy, Link2, Unlink, ChevronUp, ChevronDown, Layers, Download, Upload, ArrowDownToLine, SlidersHorizontal, Play, Pause, SkipBack, SkipForward, Ghost, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, FlipHorizontal2, FlipVertical2, RotateCw } from 'lucide-react'
+import { Pencil, Eraser, PaintBucket, Pipette, Scan, PenTool, WandSparkles, Move, Minus, Square, Circle, Hand, Plus, Trash2, Eye, EyeOff, Lock, LockOpen, Copy, Link2, Unlink, ChevronUp, ChevronDown, Layers, Download, Upload, ArrowDownToLine, SlidersHorizontal, Play, Pause, SkipBack, SkipForward, Ghost, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, FlipHorizontal2, FlipVertical2, RotateCw } from 'lucide-react'
 import { DEFAULT_PALETTE, contentReferences } from '../../../core/document'
 import { compositeFrame } from '../../../core/pixels'
 import { extractPalette } from '../../../core/color'
@@ -16,34 +16,41 @@ import { LayerPanel } from './LayerPanel'
 export { LayerPanel } from './LayerPanel'
 import { PaletteLibraryControls } from './PaletteLibraryControls'
 import { FrameContextMenu, type FrameMenuTarget } from './FrameContextMenu'
+import { PathSelectionIcon } from './tool-icons'
 
 const tools: { id: Tool; icon: typeof Pencil; name: string; key: string }[] = [
-  { id: 'brush', icon: Pencil, name: '画笔', key: 'B' }, { id: 'eraser', icon: Eraser, name: '橡皮', key: 'E' },
+  { id: 'brush', icon: Pencil, name: '画笔', key: 'B' }, { id: 'pen-draw', icon: PenTool, name: '钢笔', key: 'P' }, { id: 'eraser', icon: Eraser, name: '橡皮', key: 'E' },
   { id: 'fill', icon: PaintBucket, name: '填充', key: 'F' }, { id: 'eyedropper', icon: Pipette, name: '吸管', key: 'I' },
-  { id: 'selection', icon: Scan, name: '矩形选区', key: 'M' }, { id: 'wand', icon: WandSparkles, name: '魔法选取', key: 'W' }, { id: 'move', icon: Move, name: '移动', key: 'V' },
+  { id: 'selection', icon: Scan, name: '矩形选区', key: 'M' }, { id: 'pen', icon: PathSelectionIcon, name: '路径选区', key: 'Shift+P' }, { id: 'wand', icon: WandSparkles, name: '魔法选取', key: 'W' }, { id: 'move', icon: Move, name: '移动', key: 'V' },
   { id: 'line', icon: Minus, name: '直线', key: 'L' }, { id: 'rectangle', icon: Square, name: '矩形', key: 'R' },
   { id: 'ellipse', icon: Circle, name: '椭圆', key: 'O' }, { id: 'pan', icon: Hand, name: '拖动画布', key: 'H' }
 ]
 export const toolKeys = Object.fromEntries(tools.map(t => [t.key.toLowerCase(), t.id])) as Record<string, Tool>
 export function ToolRail() {
   const state = useEditor()
-  return <nav className="tool-rail" aria-label={t("绘制工具")}>{tools.map((tool, i) => <div key={tool.id}>{i === 4 || i === 7 || i === 10 ? <div className="tool-separator" /> : null}<IconButton icon={tool.icon} label={`${t(tool.name)} · ${tool.key}`} active={(state.spacePan ? 'pan' : state.tool) === tool.id} onClick={() => state.set({ tool: tool.id })} data-testid={`tool-${tool.id}`} /></div>)}</nav>
+  return <nav className="tool-rail" aria-label={t("绘制工具")}>{tools.map(tool => <div key={tool.id}>{tool.id === 'selection' || tool.id === 'line' || tool.id === 'pan' ? <div className="tool-separator" /> : null}<IconButton icon={tool.icon} label={`${t(tool.name)} · ${tool.key}`} active={(state.spacePan ? 'pan' : state.tool) === tool.id} onClick={() => state.set({ tool: tool.id })} data-testid={`tool-${tool.id}`} /></div>)}</nav>
 }
 export function ToolOptions() {
   const s = useEditor(), erasing = s.tool === 'eraser', opacity = erasing ? s.eraserOpacity : s.paintOpacity
   const setOpacity = (value: number) => s.set({ [erasing ? 'eraserOpacity' : 'paintOpacity']: Math.max(0, Math.min(100, Math.round(value))) / 100 })
   return <div className="tool-options"><span className="tool-name">{t(tools.find(tool => tool.id === s.tool)?.name ?? '')}</span>
-    {['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(s.tool) && <>
+    {['brush', 'pen-draw', 'eraser', 'line', 'rectangle', 'ellipse'].includes(s.tool) && <>
       <label className="inline-field">{t("大小 ")}<input aria-label={t("画笔大小")} type="number" min={1} max={32} value={s.brushSize} onChange={e => s.set({ brushSize: Math.max(1, Math.min(32, +e.target.value || 1)) })} /> px</label>
       {s.tool === 'brush' && <Toggle checked={s.perfect && s.brushSize === 1} disabled={s.brushSize !== 1} onChange={perfect => s.set({ perfect })}>Pixel-perfect{s.brushSize !== 1 && <span className="perfect-reason"> {t(" · 仅 1px")}</span>}</Toggle>}
       {['rectangle', 'ellipse'].includes(s.tool) && <Toggle checked={s.filled} onChange={filled => s.set({ filled })}>{t("实心")}</Toggle>}
     </>}
-    {['brush', 'eraser', 'fill', 'line', 'rectangle', 'ellipse'].includes(s.tool) && <div className="brush-opacity">
+    {['brush', 'pen-draw', 'eraser', 'fill', 'line', 'rectangle', 'ellipse'].includes(s.tool) && <div className="brush-opacity">
       <span>{t('不透明度')}</span>
       <input aria-label={t(erasing ? '擦除不透明度滑杆' : '绘制不透明度滑杆')} type="range" min={0} max={100} step={1} value={Math.round(opacity * 100)} onChange={e => setOpacity(+e.target.value)} />
       <label className="inline-field"><input aria-label={t(erasing ? '擦除不透明度' : '绘制不透明度')} type="number" min={0} max={100} step={1} value={Math.round(opacity * 100)} onChange={e => setOpacity(+e.target.value)} />%</label>
     </div>}
     {s.tool === 'eyedropper' && <Toggle checked={s.sampleLayer} onChange={sampleLayer => s.set({ sampleLayer })}>{t("仅取当前图层")}</Toggle>}
+    {['pen', 'pen-draw'].includes(s.tool) && <>
+      {s.tool === 'pen' ? <button disabled={s.penPath.length < 3} onClick={s.finishPenSelection}>{t('闭合选区 · Enter')}</button> :
+        <button disabled={s.penPath.length < 2} onClick={() => s.finishPenStroke()}>{t('描边路径 · Enter')}</button>}
+      <button disabled={!s.penPath.length} onClick={s.removePenAnchor}>{t('撤回锚点 · Backspace')}</button>
+      {s.penPath.length > 0 ? <button onClick={s.cancelPenPath}>{t('取消路径 · Esc')}</button> : s.tool === 'pen' && s.selection && <button onClick={() => s.set({ selection: null })}>{t('取消选区')}</button>}
+    </>}
     {s.tool === 'wand' && <>
       <div className="button-group wand-modes" aria-label={t('选取模式')}>
         <button aria-pressed={s.wandContiguous} data-tooltip={t('只选相连的同色区域')} onClick={() => s.set({ wandContiguous: true })}>{t('连续同色')}</button>

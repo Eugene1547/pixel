@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { errorText, setLocale, t, validPreferences } from '../../src/shared/i18n'
+import { DEFAULT_PREFERENCES, errorText, normalizePreferences, setLocale, t, validPreferences } from '../../src/shared/i18n'
 import { addLayer, createDocument } from '../../src/core/document'
 
 afterEach(() => setLocale('zh-CN'))
@@ -29,7 +29,8 @@ describe('interface translations and preferences', () => {
     expect(createDocument(32, 32, '画笔').name).toBe('画笔')
   })
   it('accepts only supported complete preference values', () => {
-    expect(validPreferences({ theme: 'light', locale: 'en' })).toBe(true)
+    expect(validPreferences({ ...DEFAULT_PREFERENCES, theme: 'light', locale: 'en' })).toBe(true)
+    expect(normalizePreferences({ theme: 'light', locale: 'en' })).toEqual({ ...DEFAULT_PREFERENCES, theme: 'light', locale: 'en' })
     for (const value of [null, [], {}, { theme: 'dark' }, { theme: 'system', locale: 'zh-CN' }, { theme: 'light', locale: 'fr' }]) expect(validPreferences(value)).toBe(false)
   })
 })

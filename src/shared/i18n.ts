@@ -1,20 +1,61 @@
 export type Locale = 'zh-CN' | 'en'
 export type Theme = 'dark' | 'light'
-export interface Preferences { theme: Theme; locale: Locale }
-export const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', locale: 'zh-CN' }
+export interface Preferences {
+  theme: Theme
+  locale: Locale
+  perfect: boolean
+  sampleLayer: boolean
+  onionBefore: number
+  onionAfter: number
+  onionOpacity: number
+  onionTint: boolean
+}
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: 'dark', locale: 'zh-CN', perfect: true, sampleLayer: false,
+  onionBefore: 1, onionAfter: 1, onionOpacity: 0.25, onionTint: true
+}
 
 let locale: Locale = 'zh-CN'
 export function setLocale(value: Locale): void { locale = value }
 export function getLocale(): Locale { return locale }
 export function validPreferences(value: unknown): value is Preferences {
-  if (!value || typeof value !== 'object') return false
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const p = value as Preferences
-  return (p.theme === 'dark' || p.theme === 'light') && (p.locale === 'zh-CN' || p.locale === 'en')
+  return (p.theme === 'dark' || p.theme === 'light') && (p.locale === 'zh-CN' || p.locale === 'en') &&
+    typeof p.perfect === 'boolean' && typeof p.sampleLayer === 'boolean' && typeof p.onionTint === 'boolean' &&
+    Number.isInteger(p.onionBefore) && p.onionBefore >= 0 && p.onionBefore <= 5 &&
+    Number.isInteger(p.onionAfter) && p.onionAfter >= 0 && p.onionAfter <= 5 &&
+    typeof p.onionOpacity === 'number' && Number.isFinite(p.onionOpacity) && p.onionOpacity >= 0.05 && p.onionOpacity <= 0.8
+}
+// Older installations stored only theme and locale. Fill new fields without
+// accepting invalid values or carrying unrelated properties into persistence.
+export function normalizePreferences(value: unknown): Preferences | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  if (!('theme' in value) || !('locale' in value)) return null
+  const next = { ...DEFAULT_PREFERENCES, ...value }
+  if (!validPreferences(next)) return null
+  return Object.fromEntries(Object.keys(DEFAULT_PREFERENCES).map(key => [key, next[key as keyof Preferences]])) as unknown as Preferences
 }
 
 // Chinese source keys keep the existing copy reviewable. Variables are positional
 // so a translation can reorder them without touching document names or values.
 export const english: Record<string, string> = {
+  '钢笔': 'Pen', '路径选区': 'Path selection', '描边路径 · Enter': 'Stroke path · Enter', '钢笔描边': 'Pen stroke',
+  '钢笔描边需要 2–512 个锚点。': 'Pen strokes need 2–512 anchors.',
+  '钢笔：P 后单击添锚点，拖动拉出曲线；Enter 描边，点回起点闭合描边，Backspace 撤回锚点，Esc 取消路径。': 'Pen: press P to add anchors; drag to curve. Enter strokes the path; click the first anchor for a closed stroke. Backspace removes an anchor; Esc cancels.',
+  '路径选区：Shift+P，单击添锚点，拖动调整曲线；点回起点或 Enter 建立选区。': 'Path selection: Shift+P. Click to add anchors; drag to curve. Click the first anchor or press Enter to make a selection.',
+  '界面': 'Interface', '绘制默认': 'Drawing defaults', '动画默认': 'Animation defaults',
+  '取色范围': 'Sampling scope', '合成图像': 'Merged image', '洋葱皮着色': 'Onion skin tint',
+  '洋葱皮透明度数值': 'Onion skin opacity value',
+  '偏好设置无效，请检查数值范围。': 'Invalid preferences. Check the value ranges.',
+  '浏览器偏好设置保存失败，请检查存储空间。': 'Could not save browser preferences. Check available storage.',
+  '钢笔选区': 'Pen selection', '闭合选区 · Enter': 'Close selection · Enter', '撤回锚点 · Backspace': 'Remove anchor · Backspace',
+  '取消路径 · Esc': 'Cancel path · Esc', '钢笔选区需要 3–512 个锚点。': 'Pen selection needs 3–512 anchors.',
+  '钢笔路径最多 512 个锚点。': 'A pen path supports up to 512 anchors.',
+  '钢笔路径坐标无效，请调整锚点或控制柄。': 'Invalid pen path coordinates. Adjust the anchors or handles.',
+  '钢笔路径过于复杂，请减少锚点或缩短控制柄。': 'The pen path is too complex. Use fewer anchors or shorter handles.',
+  '路径未覆盖任何像素，请调整锚点。': 'The path covers no pixels. Adjust the anchors.',
+  '钢笔：P 后单击添锚点，拖动拉出曲线；点回起点或 Enter 闭合，Backspace 撤回锚点，Esc 取消路径。': 'Pen: press P to add anchors; drag to curve. Click the first anchor or press Enter to close, Backspace to remove an anchor, Esc to cancel.',
   '调整颜色': 'Adjust colors', '调整颜色…': 'Adjust colors…', '调整': 'Adjustment', '调整类型': 'Adjustment type',
   '色相／饱和度': 'Hue / Saturation', '亮度／对比度': 'Brightness / Contrast', '色彩平衡': 'Color balance',
   '饱和度': 'Saturation', '明度': 'Lightness', '亮度': 'Brightness', '对比度': 'Contrast',

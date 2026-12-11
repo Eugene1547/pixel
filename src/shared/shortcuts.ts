@@ -8,5 +8,5 @@ export function desktopPlatform(): string {
 /** Keep the compact Mac notation; spell out modifiers on Windows/Linux. */
 export function shortcutHint(text: string, platform = desktopPlatform()): string {
   if (platform === 'darwin') return text
-  return text.replace(/⌘⇧(?=[A-Z])/g, 'Ctrl+Shift+').replace(/⌘(?=[A-Z])/g, 'Ctrl+').replace(/⌘/g, 'Ctrl')
+  return text.replace(/⌘⇧(?=[A-Z])/g, 'Ctrl+Shift+').replace(/⌘(?=[A-Z,])/g, 'Ctrl+').replace(/⌘/g, 'Ctrl')
 }

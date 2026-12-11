@@ -18,6 +18,7 @@ function bounds(mask: Uint8Array, width: number, height: number): Selection {
   for (let y = 0; y < h; y++) cropped.set(mask.subarray((top + y) * width + left, (top + y) * width + left + w), y * w)
   return { x: left, y: top, width: w, height: h, mask: cropped }
 }
+export { bounds as selectionFromMask }
 
 /** Compare visible RGBA, so invisible RGB values never split a transparent region. */
 export function colorSelection(pixels: Uint8ClampedArray, width: number, height: number, point: Point, tolerance = 0, contiguous = true): Selection {

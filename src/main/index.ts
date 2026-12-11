@@ -1,4 +1,4 @@
-import { t, DEFAULT_PREFERENCES, setLocale, validPreferences, type Preferences } from '../shared/i18n'
+import { t, DEFAULT_PREFERENCES, normalizePreferences, setLocale, validPreferences, type Preferences } from '../shared/i18n'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { dirname, join, resolve, basename, relative, sep } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -86,8 +86,8 @@ function installIPC(): void {
     await atomicWrite(palettesPath(), Buffer.from(JSON.stringify(library)))
   })
   handle('preferences:set', async (value: unknown) => {
-    if (!validPreferences(value)) throw new Error('Invalid preferences')
-    preferences = { theme: value.theme, locale: value.locale }
+    if (!validPreferences(value)) throw new Error(t('偏好设置无效，请检查数值范围。'))
+    preferences = normalizePreferences(value)!
     applyPreferences(); createApplicationMenu()
     await atomicWrite(preferencesPath(), Buffer.from(JSON.stringify(preferences)))
   })
@@ -270,7 +270,7 @@ function createWindow(): void {
     const key = input.key.toLowerCase(), shift = input.shift
     const action = key === 'n' ? 'new' : key === 'o' ? shift ? 'import' : 'open' :
       key === 'w' ? 'close-tab' : key === 's' ? shift ? 'save-as' : 'save' : key === 'z' ? shift ? 'redo' : 'undo' :
-      key === 'e' && shift ? 'export' : key === 'c' ? 'copy' : key === 'x' ? 'cut' : key === 'v' ? 'paste' : null
+      key === ',' && !shift && !input.alt ? 'preferences' : key === 'e' && shift ? 'export' : key === 'c' ? 'copy' : key === 'x' ? 'cut' : key === 'v' ? 'paste' : null
     if (action) { event.preventDefault(); window?.webContents.send('menu:action', action) }
   })
   window.webContents.on('will-navigate', (event, url) => {
@@ -291,6 +291,7 @@ function createApplicationMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: t("像素工坊"), submenu: [
       { role: 'about', label: t('关于像素工坊') },
+      { type: 'separator' }, { label: t('偏好设置'), accelerator: 'CmdOrCtrl+,', click: send('preferences') },
       ...(process.platform === 'darwin' ? [{ type: 'separator' as const }, { role: 'hide' as const, label: t('隐藏像素工坊') }, { role: 'hideOthers' as const, label: t('隐藏其他应用') }] : []),
       { type: 'separator' }, { role: 'quit', label: t('退出像素工坊') }
     ] },
@@ -346,8 +347,8 @@ app.on('second-instance', (_event, argv) => {
 })
 if (ownsInstance) app.whenReady().then(async () => {
   try {
-    const value: unknown = JSON.parse(await readFile(preferencesPath(), 'utf8'))
-    if (validPreferences(value)) preferences = value
+    const value = normalizePreferences(JSON.parse(await readFile(preferencesPath(), 'utf8')))
+    if (value) preferences = value
   } catch {}
   applyPreferences()
   try {

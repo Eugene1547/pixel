@@ -1,18 +1,24 @@
 import { create } from 'zustand'
-import { t } from '../../shared/i18n'
+import { t, errorText, DEFAULT_PREFERENCES, type Preferences } from '../../shared/i18n'
 import type { Color, ImageSource, PixelDocument, Point, Selection, ReferenceImage } from '../../shared/types'
 import { addImageLayer } from '../../core/image-import'
 import { addFrame, addLayer, checkMemory, collectUnused, contentReferences, createDocument, deleteFrames, detachPartialLinks, draftDocument, editablePixels, id, newClip, normalizeClips, validateSize } from '../../core/document'
 import { colorToHex, hexToColor, paletteMapper } from '../../core/color'
 import { remapDocument, type RecolorScope } from '../../core/recolor'
-import { blend, compositeFrame, contains, cropPixels, flipPixels, resizePixels, translatePixels } from '../../core/pixels'
+import { blend, compositeFrame, contains, cropPixels, flipPixels, paintPath, resizePixels, translatePixels } from '../../core/pixels'
 import { colorSelection, flipSelection, moveSelection } from '../../core/selection'
+import { MAX_PEN_ANCHORS, penAnchor, penSelection, penStrokePoints, type PenAnchor } from '../../core/pen-selection'
 import { documentsEqual } from '../../core/document-equality'
 import { applyFloating, createSelectionFloat, flipFloating, resizeFloating, type FloatingSelection } from '../../core/selection-transform'
 
-export type Tool = 'brush' | 'eraser' | 'fill' | 'eyedropper' | 'selection' | 'wand' | 'move' | 'line' | 'rectangle' | 'ellipse' | 'pan'
+export type Tool = 'brush' | 'pen-draw' | 'eraser' | 'fill' | 'eyedropper' | 'selection' | 'pen' | 'wand' | 'move' | 'line' | 'rectangle' | 'ellipse' | 'pan'
+export const editorPreferenceKeys = ['perfect', 'sampleLayer', 'onionBefore', 'onionAfter', 'onionOpacity', 'onionTint'] as const
+export type EditorPreferences = Pick<Preferences, typeof editorPreferenceKeys[number]>
+const defaultEditorPreferences = Object.fromEntries(editorPreferenceKeys.map(key => [key, DEFAULT_PREFERENCES[key]])) as EditorPreferences
 type HistoryEntry = { before: PixelDocument; after: PixelDocument; label: string }
 interface EditorState {
+  preferenceDefaults: EditorPreferences
+  applyPreferenceDefaults: (value: Partial<EditorPreferences>) => void
   activeSessionId: string
   sessions: DocumentSession[]
   viewReady: boolean
@@ -38,6 +44,7 @@ interface EditorState {
   perfect: boolean
   filled: boolean
   selection: Selection | null
+  penPath: PenAnchor[]
   wandTolerance: number
   wandContiguous: boolean
   wandSampleLayer: boolean
@@ -100,9 +107,14 @@ interface EditorState {
   paintCommit: (pixels: Uint8ClampedArray) => void
   recolor: (scope: RecolorScope) => void
   selectColor: (point: Point) => void
+  appendPenAnchor: (point: Point) => boolean
+  finishPenSelection: () => boolean
+  finishPenStroke: (closed?: boolean) => boolean
+  cancelPenPath: () => void
+  removePenAnchor: () => void
 }
 const sessionKeys = [
-  'doc', 'path', 'savedDoc', 'frameId', 'layerId', 'selectedFrames', 'clipId', 'selection', 'wandSeed',
+  'doc', 'path', 'savedDoc', 'frameId', 'layerId', 'selectedFrames', 'clipId', 'selection', 'penPath', 'wandSeed',
   'floating', 'history', 'future', 'zoom', 'pan', 'timeline', 'grid', 'tiled', 'onion', 'onionBefore', 'onionAfter',
   'onionOpacity', 'onionTint', 'referenceId', 'referenceEditing', 'referencePreview', 'viewReady', 'auxiliary', 'previewScale'
 ] as const
@@ -116,12 +128,12 @@ export function editorSessions(state: EditorState): DocumentSession[] {
 export function sessionDirty(session: Pick<DocumentSession, 'doc' | 'savedDoc' | 'floating'>): boolean {
   return !!session.floating || !session.savedDoc || !documentsEqual(session.doc, session.savedDoc)
 }
-function newSession(doc: PixelDocument, path: string | null = null, saved = true): DocumentSession {
+function newSession(doc: PixelDocument, path: string | null = null, saved = true, defaults = defaultEditorPreferences): DocumentSession {
   return {
     sessionId: id(), doc, path, savedDoc: saved ? doc : null, frameId: doc.frames[0].id, layerId: doc.layers[doc.layers.length - 1].id,
-    selectedFrames: [doc.frames[0].id], clipId: doc.clips[0]?.id ?? null, selection: null, wandSeed: null, floating: null, history: [], future: [],
+    selectedFrames: [doc.frames[0].id], clipId: doc.clips[0]?.id ?? null, selection: null, penPath: [], wandSeed: null, floating: null, history: [], future: [],
     pan: { x: 0, y: 0 }, zoom: Math.max(1, Math.min(16, Math.floor(400 / Math.max(doc.width, doc.height)))), timeline: doc.frames.length > 1,
-    grid: true, tiled: false, onion: false, onionBefore: 1, onionAfter: 1, onionOpacity: 0.25, onionTint: true,
+    grid: true, tiled: false, onion: false, onionBefore: defaults.onionBefore, onionAfter: defaults.onionAfter, onionOpacity: defaults.onionOpacity, onionTint: defaults.onionTint,
     referenceId: doc.references?.[0]?.id ?? null, referenceEditing: false, referencePreview: null, viewReady: false, auxiliary: null, previewScale: 1
   }
 }
@@ -156,19 +168,21 @@ function transform(state: EditorState, label: string, fn: (pixels: Uint8ClampedA
   })
 }
 export const useEditor = create<EditorState>((set, get) => ({
+  preferenceDefaults: { ...defaultEditorPreferences },
+  applyPreferenceDefaults: value => set({ preferenceDefaults: { ...get().preferenceDefaults, ...value }, ...value }),
   sessions: [initialSession], activeSessionId: initialSession.sessionId, viewReady: false, auxiliary: null, previewScale: 1,
   doc: initial, path: null, savedDoc: initial, frameId: initial.frames[0].id, layerId: initial.layers[0].id,
   selectedFrames: [initial.frames[0].id], clipId: null, tool: 'brush', color: '#73bed3', brushSize: 1, perfect: true, filled: false,
   paintOpacity: 1, eraserOpacity: 1, spacePan: false, pointerArea: null,
   referenceId: null, referenceEditing: false, referencePreview: null,
-  selection: null, wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
+  selection: null, penPath: [], wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
   floating: null, transformAspect: true, zoom: 12, pan: { x: 0, y: 0 }, grid: true, tiled: false, timeline: false,
   onion: false, onionBefore: 1, onionAfter: 1, onionOpacity: 0.25, onionTint: true, sampleLayer: false,
   moveScope: 'cel', frameScope: 'current', step: 1, wrap: false, playing: false, history: [], future: [], notice: null,
   set: value => {
     const state = get()
     const resetSeed = (value.frameId && value.frameId !== state.frameId) || (value.layerId && value.layerId !== state.layerId) || 'selection' in value
-    set({ ...(resetSeed ? { wandSeed: null } : {}), ...('tool' in value ? { referenceEditing: false, referencePreview: null } : {}), ...(value.referenceEditing === false ? { referencePreview: null } : {}), ...(value.playing === false && state.playing && !value.selectedFrames ? { selectedFrames: [value.frameId ?? state.frameId] } : {}), ...value })
+    set({ ...(resetSeed ? { wandSeed: null } : {}), ...('tool' in value ? { referenceEditing: false, referencePreview: null, ...(['pen', 'pen-draw'].includes(state.tool) && value.tool !== state.tool ? { penPath: [] } : {}) } : {}), ...(value.referenceEditing === false ? { referencePreview: null } : {}), ...(value.playing === false && state.playing && !value.selectedFrames ? { selectedFrames: [value.frameId ?? state.frameId] } : {}), ...value })
     if (!resetSeed && state.wandSeed && ('wandTolerance' in value || 'wandContiguous' in value || 'wandSampleLayer' in value)) get().selectColor(state.wandSeed)
   },
   notify: (message, kind = 'info') => set({ notice: { message, kind, time: Date.now() } }),
@@ -191,12 +205,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       return true
     } catch (error) { get().notify(error instanceof Error ? error.message : String(error), 'error'); return false }
   },
-  initialize: doc => { const session = newSession(doc); set({ sessions: [session], ...activate(session) }) },
+  initialize: doc => { const session = newSession(doc, null, true, get().preferenceDefaults); set({ ...get().preferenceDefaults, sessions: [session], ...activate(session) }) },
   load: (doc, path = null, saved = true) => {
     const sessions = editorSessions(get()), existing = path && sessions.find(session => session.path === path)
     if (existing) { set({ sessions, ...activate(existing) }); return }
-    const session = newSession(doc, path, saved)
-    set({ sessions: [...sessions, session], ...activate(session) })
+    const session = newSession(doc, path, saved, get().preferenceDefaults)
+    set({ ...get().preferenceDefaults, sessions: [...sessions, session], ...activate(session) })
   },
   activateSession: sessionId => {
     const state = get()
@@ -208,7 +222,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const state = get(), sessions = editorSessions(state), index = sessions.findIndex(session => session.sessionId === sessionId)
     if (index < 0) return
     sessions.splice(index, 1)
-    if (!sessions.length) { const session = newSession(createDocument()); set({ sessions: [session], ...activate(session) }); return }
+    if (!sessions.length) { const session = newSession(createDocument(), null, true, get().preferenceDefaults); set({ ...get().preferenceDefaults, sessions: [session], ...activate(session) }); return }
     set({ sessions, ...(state.activeSessionId === sessionId ? activate(sessions[Math.min(index, sessions.length - 1)]) : {}) })
   },
   markSaved: (sessionId, snapshot, path) => {
@@ -216,9 +230,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ sessions, ...(state.activeSessionId === sessionId ? { savedDoc: snapshot, path } : {}) })
   },
   undo: () => {
+    if (get().penPath.length) { get().removePenAnchor(); return }
     const state = get(), entry = state.history[state.history.length - 1]
     if (!entry) return
-    set({ doc: entry.before, history: state.history.slice(0, -1), future: [entry, ...state.future], playing: false, floating: null, selection: null, wandSeed: null, referencePreview: null,
+    set({ doc: entry.before, history: state.history.slice(0, -1), future: [entry, ...state.future], playing: false, floating: null, selection: null, penPath: [], wandSeed: null, referencePreview: null,
       referenceEditing: state.referenceEditing && !!entry.before.references?.some(ref => ref.visible),
       referenceId: entry.before.references?.some(ref => ref.id === state.referenceId) ? state.referenceId : entry.before.references?.[0]?.id ?? null,
       frameId: entry.before.frames.some(f => f.id === state.frameId) ? state.frameId : entry.before.frames[0].id,
@@ -228,7 +243,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   redo: () => {
     const state = get(), entry = state.future[0]
     if (!entry) return
-    set({ doc: entry.after, future: state.future.slice(1), history: [...state.history, entry], playing: false, floating: null, selection: null, wandSeed: null, referencePreview: null,
+    set({ doc: entry.after, future: state.future.slice(1), history: [...state.history, entry], playing: false, floating: null, selection: null, penPath: [], wandSeed: null, referencePreview: null,
       referenceEditing: state.referenceEditing && !!entry.after.references?.some(ref => ref.visible),
       referenceId: entry.after.references?.some(ref => ref.id === state.referenceId) ? state.referenceId : entry.after.references?.[0]?.id ?? null,
       frameId: entry.after.frames.some(f => f.id === state.frameId) ? state.frameId : entry.after.frames[0].id,
@@ -377,7 +392,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (doc.pivot) doc.pivot = { x: doc.height - doc.pivot.y, y: doc.pivot.x }
       const width = doc.width; doc.width = doc.height; doc.height = width
     })
-    set({ selection: null })
+    set({ selection: null, penPath: [] })
   },
   resize: (width, height, resample, anchorX, anchorY) => {
     const state = get()
@@ -397,7 +412,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       doc.width = width; doc.height = height
     })
-    if (applied) set({ selection: null, pan: { x: 0, y: 0 }, referencePreview: null })
+    if (applied) set({ selection: null, penPath: [], pan: { x: 0, y: 0 }, referencePreview: null })
     return applied
   },
   deletePixels: () => {
@@ -428,6 +443,37 @@ export const useEditor = create<EditorState>((set, get) => ({
       set({ floating: null, selection: moveSelection({ x: 0, y: 0, width: float.width, height: float.height, mask: float.mask }, state.doc.width, state.doc.height, float.x, float.y) })
   },
   cancelFloating: () => set({ floating: null }),
+  appendPenAnchor: point => {
+    const state = get()
+    if (state.floating) { state.notify(t('请先确认或取消浮动选区。')); return false }
+    if (state.penPath.length >= MAX_PEN_ANCHORS) { state.notify(t('钢笔路径最多 512 个锚点。'), 'error'); return false }
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 0 || point.y < 0 || point.x > state.doc.width || point.y > state.doc.height) return false
+    set({ penPath: [...state.penPath, penAnchor(point)], playing: false })
+    return true
+  },
+  finishPenSelection: () => {
+    const state = get()
+    if (state.floating) { state.notify(t('请先确认或取消浮动选区。')); return false }
+    try {
+      const selection = penSelection(state.penPath, state.doc.width, state.doc.height)
+      if (!selection.width || !selection.height) throw new Error('路径未覆盖任何像素，请调整锚点。')
+      set({ selection, penPath: [], wandSeed: null, playing: false }); return true
+    } catch (error) { state.notify(errorText(error), 'error'); return false }
+  },
+  finishPenStroke: (closed = false) => {
+    const state = get(), layer = state.doc.layers.find(layer => layer.id === state.layerId)!
+    if (state.floating) { state.notify(t('请先确认或取消浮动选区。')); return false }
+    if (layer.locked || !layer.visible) { state.notify(t(layer.locked ? '当前图层已锁定，请先解锁。' : '当前图层不可见，请先显示图层。')); return false }
+    try {
+      const points = penStrokePoints(state.penPath, state.doc.width, state.doc.height, state.brushSize, closed)
+      const cid = state.doc.cels[state.frameId]?.[state.layerId], original = cid ? state.doc.contents[cid] : new Uint8ClampedArray(state.doc.width * state.doc.height * 4)
+      const pixels = paintPath(original, state.doc.width, state.doc.height, points, { color: currentColor(), size: state.brushSize, opacity: state.paintOpacity, selection: state.selection, alphaLock: layer.alphaLock })
+      if (!state.transact(t('钢笔描边'), doc => editablePixels(doc, state.frameId, state.layerId).set(pixels))) return false
+      set({ penPath: [], playing: false }); return true
+    } catch (error) { state.notify(errorText(error), 'error'); return false }
+  },
+  cancelPenPath: () => set({ penPath: [] }),
+  removePenAnchor: () => set({ penPath: get().penPath.slice(0, -1) }),
   beginTransform: () => {
     const state = get()
     if (state.floating) return true

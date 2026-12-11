@@ -72,7 +72,7 @@ export function Modal({ title, children, onClose, wide = false, focusStart = fal
   useEffect(() => {
     const previous = document.activeElement as HTMLElement
     const node = ref.current!
-    const items = () => Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]'))
+    const items = () => Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]')).filter(el => el.getClientRects().length > 0)
     if (focusStart) { node.focus({ preventScroll: true }); node.scrollTop = 0 }
     else items().find(el => !el.classList.contains('modal-close'))?.focus()
     const key = (event: KeyboardEvent) => {

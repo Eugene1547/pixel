@@ -434,7 +434,7 @@ components:
 
 The confirmed direction remains "常规深色编辑器": a lightweight, precisely aligned desktop pixel editor with immediate interaction. Flat charcoal-gray surfaces, system UI fonts, explicit borders, and restrained muted-blue states let the artwork remain the focus. The added light appearance uses the same geometry and density with pale neutral surfaces and darker blue state signals; it extends the established identity rather than replacing it.
 
-The implementation is code-led. Its working application name is "像素工坊" in Chinese and "Pixel Workshop" in English. Theme and interface language are independent, persisted preferences available directly in the file bar. Chinese/English chrome does not translate user-entered asset, layer, or clip names. No generated shipping imagery is introduced by this system or this documentation pass.
+The implementation is code-led. Its working application name is "像素工坊" in Chinese and "Pixel Workshop" in English. Theme and interface language are independent, persisted preferences available from the application menu's Preferences dialog. Chinese/English chrome does not translate user-entered asset, layer, or clip names. No generated shipping imagery is introduced by this system or this documentation pass.
 
 **Key Characteristics:**
 - System UI typography with compact Chinese and English operational labels.
@@ -529,7 +529,7 @@ Image import inherits the wide (880px) dual-column modal, flexible preview colum
 
 Within image-import body fields only, native ranges have zero margin (0px), so their full-width controls do not add browser-default horizontal margins. Input/select keyboard focus retains the shared Focus Blue outline (2px) with an inset offset (-2px), keeping the indicator within the field bounds. Preserve vertical body scrolling; neither overflow hiding nor clipping is a workaround for control or focus bounds. These local corrections do not change shared range or focus rules or add tokens.
 
-At `max-width: 1150px`, property gaps compress to (8px), left inset to (52px), optional direct-child subtle help and timeline summary disappear, timeline/file gaps compress, frame-action padding becomes (4px), and document extension is hidden. Neither rail nor preferences collapses.
+At `max-width: 1150px`, property gaps compress to (8px), left inset to (52px), optional direct-child subtle help and timeline summary disappear, timeline/file gaps compress, frame-action padding becomes (4px), and document extension is hidden. The rail remains visible; preferences live in the application menu.
 
 At `max-height: 740px`, preview becomes (100px high), timeline body (166px), backdrop padding (22px), modal maximum height `calc(100dvh - 44px)`, and conversion-mode stage (225px), reduced from its default (310px). The more specific original-size stage rule keeps its height (340px); the import body scrolls instead of inheriting that reduction. Default modal maximum height is `calc(100dvh - 56px)` with internal vertical scrolling. There is no mobile reflow breakpoint.
 
@@ -582,11 +582,11 @@ Ghost buttons are transparent with minimum height (26px), control corners, neutr
 Primary modal/confirmation actions use Action Blue. The top-right `primary export-action` cascade resolves to neutral export fill, border, text, weight, and padding in both themes. Variant hover overrides generic pressed fill when both apply; selected fills persist through hover. Disabled buttons use opacity (.35), default cursor, and transparent hovered background.
 
 ### Theme and Language Controls
-Direct preferences within the desktop file bar, not a new navigation or settings page.
+Preferences open from the application menu or Cmd/Ctrl+, in the existing (450px) modal. The file bar has no resident theme/language controls.
 
-The theme button shows only Moon while dark and Sun while light, describing the current state in either locale. Its accessible name is "界面主题" / "Theme"; `data-tooltip` includes current state and destination, such as "深色 · 切换到浅色" / "Dark · Switch to light". It is not a selected/pressed-mode button. The locale button has accessible name "界面语言" / "Interface language", shows current `中` or `EN`, and clicks directly between `zh-CN` and `en`. Its destination tooltip is "切换到 English" or "Switch to 中文". There is no dropdown or additional language icon.
+Interface settings stay expanded. Theme and language use labeled button groups with `aria-pressed` for the current values: Dark/Light and 中文/English. Drawing defaults and Animation defaults are native collapsed details with a compact chevron, full-width separators, and keyboard navigation. No save step or extra explanatory text is added.
 
-Defaults are dark and `zh-CN`. Renderer preferences apply immediately, set root `data-theme`, `lang`, and the shared translation locale, and cache at localStorage key `pixel-workshop.preferences`. Desktop initialization reads the persisted main-process preferences; changes serialize IPC writes to userData `preferences.json`. Main updates `nativeTheme.themeSource`, matching window background, About text, and custom application-menu labels. There is no "system" appearance choice. Failed reads/writes surface notices; do not promise persistence when storage fails.
+Defaults are dark and `zh-CN`, Pixel-perfect on, merged eyedropper sampling, onion before/after (1), opacity (.25), and tint on. Renderer preferences apply immediately, set root `data-theme`, `lang`, and the shared translation locale, and cache at localStorage key `pixel-workshop.preferences`. Desktop initialization reads main-process preferences; changes serialize IPC writes to userData `preferences.json`. Old theme/locale-only records acquire the new defaults. Changed drawing/animation defaults apply to the current file and newly opened files; other tabs retain their onion settings. Toolbar/timeline overrides are temporary and do not update persisted defaults. Preferences never modify pixels, undo history, or dirty state. Main updates `nativeTheme.themeSource`, matching window background, About text, and custom application-menu labels. There is no "system" appearance choice. Failed writes surface notices; do not promise persistence when storage fails.
 
 Translations cover implemented UI labels, tooltips, app-defined native menu/dialog copy, and known worker/native error messages. Unrecognized external error text can remain unchanged; OS-owned chrome is not promised to follow the app locale. Positional values keep user names and pixel/timing data intact. Existing entered names do not relocalize.
 
@@ -639,6 +639,8 @@ The shared `shortcutHint` keeps compact `⌘` / `⌘⇧` notation on macOS and d
 The renderer reads the readonly `DesktopAPI.platform` exposed by preload from `process.platform`; web fallback uses `navigator.platform`. Native menus retain Electron `CmdOrCtrl` accelerators, and main/renderer handlers continue accepting either Meta or Control. Platform notation does not remove aliases or change the unmodified tool keys.
 
 ### Tool Cursors
+
+The Pen tool sits directly below Pencil, uses the fountain-nib PenTool icon and P, and strokes open or closed Bézier paths into the current pixel layer. Path selection sits with the selection tools, uses a dashed contour with square anchors and Shift+P, and converts a closed path to a binary selection. This project-specific selection icon distinguishes the conversion action from Photoshop's Pen tool; it is not the Lasso tool. Both retain the existing anchor/handle editing and temporary pan behavior. Strokes use drawing size/opacity, selection constraints, and transparent pixel locking, with one undo entry; selecting a path does not change artwork.
 The canvas repeats the toolbar tool's recognizable outline, not a new icon vocabulary.
 
 `tool-cursors.ts` reuses the installed Lucide (0.468.0) Pipette and PaintBucket SVG paths in a (28px square) cursor with viewBox `-2 -2 28 28`, no fill, round caps/joins, a white outer stroke (4px), and dark inner stroke (`#202124`, 2px). These theme-independent outlines provide functional canvas contrast, not additional semantic palette entries. Pipette hotspot is (4, 24), at its tip; PaintBucket hotspot is (21, 13), at its spout. Both data-URI cursors retain a `crosshair` fallback.
