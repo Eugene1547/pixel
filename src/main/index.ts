@@ -3,7 +3,10 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, na
 import { dirname, join, resolve, basename, relative, sep } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile, rename, mkdir, rm, stat } from 'node:fs/promises'
-import type { ExportFile } from '../shared/types'
+import type { ExportFile, RecoveryEntry } from '../shared/types'
+import { RecoveryRepository } from './recovery'
+import { deserializeProject } from '../core/project'
+import { documentsEqual } from '../core/document-equality'
 import { decodePNG } from '../core/png'
 import { readGodotFiles } from './godot-files'
 import { EMPTY_PALETTE_LIBRARY, MAX_PALETTE_FILE_BYTES, validatePaletteLibrary } from '../shared/palette-library'
@@ -46,14 +49,6 @@ async function readSelected(path: string): Promise<{ path: string; name: string;
   allowedFiles.add(resolve(path))
   return { path, name: basename(path), bytes: new Uint8Array(await readFile(path)) }
 }
-async function confirmDiscard(): Promise<boolean> {
-  if (!dirty) return true
-  const result = await dialog.showMessageBox(window!, {
-    type: 'question', buttons: [t("继续编辑"), t("放弃未保存修改")], defaultId: 0, cancelId: 0,
-    message: t("项目尚未保存"), detail: t("未保存的修改会保留在自动恢复中。确定放弃当前编辑吗？")
-  })
-  return result.response === 1
-}
 function resourcePrefix(directory: string): string {
   let parent = directory
   while (true) {
@@ -69,6 +64,7 @@ function checkBytes(bytes: unknown): asserts bytes is Uint8Array {
   if (!(bytes instanceof Uint8Array) || bytes.length > 300 * 1024 * 1024) throw new Error(t("文件写入数据无效或过大。"))
 }
 function installIPC(): void {
+  const recoveries = new RecoveryRepository(join(app.getPath('userData'), 'recoveries'))
   const handle = (channel: string, callback: (...args: any[]) => unknown): void => {
     ipcMain.handle(channel, (event, ...args) => {
       if (event.sender !== window?.webContents || event.senderFrame !== window?.webContents.mainFrame) throw new Error(t("文件操作来源无效。"))
@@ -134,6 +130,13 @@ function installIPC(): void {
     if (kind === 'project') await remember(file.path)
     return file
   })
+  handle('file:register-dropped-project', async (path: string) => {
+    if (typeof path !== 'string' || !/\.pxdoc$/i.test(path)) throw new Error(t('请选择像素项目文件。'))
+    const normalized = resolve(path), info = await stat(normalized)
+    if (!info.isFile() || info.size > 300 * 1024 * 1024) throw new Error(t("文件不存在或超过 300 MiB。"))
+    allowedFiles.add(normalized); await remember(normalized)
+    return normalized
+  })
   handle('godot:read', async (path: string) => {
     if (typeof path !== 'string' || !allowedFiles.has(resolve(path))) throw new Error(t('请先通过系统对话框打开 Godot 资源。'))
     return readGodotFiles(path)
@@ -194,12 +197,33 @@ function installIPC(): void {
     } finally { await rm(staging, { recursive: true, force: true }).catch(() => {}) }
     return { directory, files: files.map(f => join(directory, f.name)) }
   })
-  handle('recovery:write', async (bytes: Uint8Array) => { checkBytes(bytes); await atomicWrite(recoveryPath(), bytes) })
-  handle('recovery:read', async () => {
-    try { const info = await stat(recoveryPath()); if (info.size > 300 * 1024 * 1024) return null; return { bytes: new Uint8Array(await readFile(recoveryPath())), savedAt: info.mtimeMs } }
-    catch { return null }
+  handle('recovery:write', (entry: Pick<RecoveryEntry, 'id' | 'path' | 'bytes'>, revision: number) => {
+    if (!entry) throw new Error('Invalid recovery entry')
+    checkBytes(entry.bytes)
+    return recoveries.write(entry, revision)
   })
-  handle('recovery:clear', () => rm(recoveryPath(), { force: true }))
+  handle('recovery:read', async () => {
+    const entries = await recoveries.read()
+    // Migrate old single-document records, ignoring the saved copies produced
+    // by the former unconditional close handler.
+    try {
+      const info = await stat(recoveryPath())
+      if (info.size <= 300 * 1024 * 1024) {
+        const bytes = new Uint8Array(await readFile(recoveryPath())), doc = deserializeProject(bytes)
+        let saved = false
+        for (const path of await recent()) {
+          try { if (documentsEqual(doc, deserializeProject(new Uint8Array(await readFile(path))))) { saved = true; break } } catch {}
+        }
+        if (!saved) {
+          const entry = { id: crypto.randomUUID(), path: null, bytes, savedAt: info.mtimeMs }
+          await recoveries.write(entry, 1); entries.push(entry)
+        }
+      }
+      await rm(recoveryPath(), { force: true })
+    } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
+    return entries
+  })
+  handle('recovery:clear', (id: string, revision: number) => recoveries.clear(id, revision))
   handle('recent:list', recent)
   handle('recent:open', async (path: string) => {
     if (!(await recent()).includes(path)) throw new Error(t("此文件不在最近项目列表中。"))
@@ -226,7 +250,6 @@ function installIPC(): void {
     if (!allowedFiles.has(file) && !allowedDirectories.has(dirname(file)) && !allowedDirectories.has(file)) throw new Error(t("该目录未获授权。"))
     shell.showItemInFolder(file)
   })
-  handle('document:confirm-discard', confirmDiscard)
   handle('document:finish-close', () => { closing = true; window?.close() })
   ipcMain.on('document:dirty', (event, value) => {
     if (event.sender !== window?.webContents || typeof value !== 'boolean') return
@@ -246,7 +269,7 @@ function createWindow(): void {
     if (input.type !== 'keyDown' || !(input.meta || input.control)) return
     const key = input.key.toLowerCase(), shift = input.shift
     const action = key === 'n' ? 'new' : key === 'o' ? shift ? 'import' : 'open' :
-      key === 's' ? shift ? 'save-as' : 'save' : key === 'z' ? shift ? 'redo' : 'undo' :
+      key === 'w' ? 'close-tab' : key === 's' ? shift ? 'save-as' : 'save' : key === 'z' ? shift ? 'redo' : 'undo' :
       key === 'e' && shift ? 'export' : key === 'c' ? 'copy' : key === 'x' ? 'cut' : key === 'v' ? 'paste' : null
     if (action) { event.preventDefault(); window?.webContents.send('menu:action', action) }
   })
@@ -254,7 +277,7 @@ function createWindow(): void {
     if (url !== window?.webContents.getURL()) event.preventDefault()
   })
   window.on('close', event => {
-    if (dirty && !closing) { event.preventDefault(); void confirmDiscard().then(ok => { if (ok) window?.webContents.send('menu:action', 'close-approved') }) }
+    if (!closing) { event.preventDefault(); window?.webContents.send('menu:action', 'close-window') }
   })
   window.webContents.on('did-finish-load', () => {
     if (pendingOpen) { window?.webContents.send('menu:action', `open-path:${pendingOpen}`); pendingOpen = null }
@@ -279,10 +302,16 @@ function createApplicationMenu(): void {
       { label: t("导入 PNG 序列"), click: send('sequence') },
       { type: 'separator' }, { label: t("保存项目"), accelerator: 'CmdOrCtrl+S', click: send('save') },
       { label: t("另存为"), accelerator: 'CmdOrCtrl+Shift+S', click: send('save-as') },
-      { label: t("快速导出"), accelerator: 'CmdOrCtrl+Shift+E', click: send('export') }
+      { label: t("快速导出"), accelerator: 'CmdOrCtrl+Shift+E', click: send('export') },
+      { type: 'separator' }, { label: t('关闭文件'), accelerator: 'CmdOrCtrl+W', click: send('close-tab') }
     ] },
     { label: t("编辑"), submenu: [
       { label: t("素材基准点"), click: send('pivot') },
+      { label: t("调整颜色"), submenu: [
+        { label: t("调整颜色…"), click: send('adjust') },
+        { label: t("灰度"), click: send('grayscale') }, { label: t("反相"), click: send('invert') },
+        { type: 'separator' }, { label: t("颜色平滑"), click: send('smoothing') }
+      ] },
       { type: 'separator' },
       { label: t("撤销"), accelerator: 'CmdOrCtrl+Z', click: send('undo') },
       { label: t("重做"), accelerator: 'CmdOrCtrl+Shift+Z', click: send('redo') },

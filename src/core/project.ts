@@ -4,8 +4,10 @@ import { decodePNG, encodePNG } from './png'
 import type { PixelDocument, ReferenceImage } from '../shared/types'
 import { validatePivot } from './pivot'
 import { MAX_REFERENCE_FILE_BYTES, validateReferences } from './reference'
+import { documentPalette, normalizePalette } from '../shared/palette-library'
 
 export function serializeProject(doc: PixelDocument): Uint8Array {
+  normalizePalette(documentPalette(doc))
   validateReferences(doc.references)
   if (doc.pivot !== undefined) validatePivot(doc.pivot)
   const names = new Set<string>()
@@ -35,9 +37,10 @@ export function deserializeProject(bytes: Uint8Array): PixelDocument {
   if (raw.version !== 1) throw new Error('项目格式版本不受支持。')
   validateSize(raw.width, raw.height)
   if (raw.pivot !== undefined) validatePivot(raw.pivot)
-  if (typeof raw.name !== 'string' || typeof raw.id !== 'string' || !Array.isArray(raw.palette) || !raw.palette.length ||
-    raw.palette.length > 256 || !raw.palette.every((v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)))
+  if (typeof raw.name !== 'string' || typeof raw.id !== 'string')
     throw new Error('项目名称或调色板无效。')
+  normalizePalette({ colors: raw.palette, slots: raw.paletteSlots })
+  if (!raw.palette.length && raw.paletteConstraint) throw new Error('空白色板不能限制绘制颜色。')
   if (!Array.isArray(raw.layers) || raw.layers.length < 1 || raw.layers.length > 128 || !Array.isArray(raw.frames) ||
     raw.frames.length < 1 || raw.frames.length > 4096 || !Array.isArray(raw.clips) || !Array.isArray(raw.contentIds)) throw new Error('项目帧、图层或动作结构无效。')
   const layerIds = new Set<string>(), frameIds = new Set<string>(), contentIds = new Set<string>()

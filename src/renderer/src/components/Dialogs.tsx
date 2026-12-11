@@ -33,7 +33,7 @@ export function SizeDialog({ mode, onClose }: { mode: 'new' | 'resize'; onClose:
     }}>{mode === 'new' ? t("创建画板") : t("应用尺寸")}</button></div>
   </Modal>
 }
-export function ImageImportDialog({ source, onClose, confirmReplace }: { source: ImageSource; onClose: () => void; confirmReplace: () => Promise<boolean> }) {
+export function ImageImportDialog({ source, onClose }: { source: ImageSource; onClose: () => void }) {
   const s = useEditor(), [target, setTarget] = useState<'new' | 'layer'>('new'), [ratio, setRatio] = useState(true), [background, setBackground] = useState('checker')
   const [mode, setMode] = useState<'original' | 'convert'>('original'), [applying, setApplying] = useState(false), applyingRef = useRef(false)
   const [settings, setSettings] = useState<ConversionSettings>({
@@ -71,7 +71,6 @@ export function ImageImportDialog({ source, onClose, confirmReplace }: { source:
       const palette = original ? undefined : result!.palette
       if (target === 'new') {
         const doc = createImageDocument(image, palette)
-        if (!await confirmReplace()) return
         useEditor.getState().load(doc, null, false)
       } else {
         if (!original && (settings.width !== s.doc.width || settings.height !== s.doc.height)) { s.notify(t("导入为图层时，目标宽高需与画板相同。"), 'error'); return }
@@ -108,7 +107,7 @@ export function ImageImportDialog({ source, onClose, confirmReplace }: { source:
       <label className="field"><span>{t("取景缩放 ")}{settings.zoom.toFixed(2)}×</span><input type="range" min={0.25} max={4} step={0.05} value={settings.zoom} onChange={e => patch({ zoom: +e.target.value })} /></label>
       <div className="field-row"><NumberField label={t("水平偏移 px")} min={-1024} value={settings.offsetX} onChange={offsetX => patch({ offsetX })} /><NumberField label={t("垂直偏移 px")} min={-1024} value={settings.offsetY} onChange={offsetY => patch({ offsetY })} /></div>
       <label className="field"><span>{t("采样方式")}</span><select value={settings.sampling} onChange={e => patch({ sampling: e.target.value as 'nearest' })}><option value="nearest">{t("最近邻 · 保留采样原色")}</option><option value="representative">{t("区域代表色")}</option></select></label>
-      <label className="field"><span>{t("颜色模式")}</span><select value={settings.colorMode} onChange={e => patch({ colorMode: e.target.value as 'original' })}><option value="original">{t("保留原色")}</option><option value="palette">{t("映射到当前调色板")}</option><option value="extract">{t("从原图提取调色板")}</option></select></label>
+      <label className="field"><span>{t("颜色模式")}</span><select value={settings.colorMode} onChange={e => patch({ colorMode: e.target.value as 'original' })}><option value="original">{t("保留原色")}</option><option value="palette" disabled={!s.doc.palette.length}>{t("映射到当前调色板")}</option><option value="extract">{t("从原图提取调色板")}</option></select></label>
       {settings.colorMode === 'extract' && <NumberField label={t("提取颜色数")} min={2} max={256} value={settings.colorCount} onChange={colorCount => patch({ colorCount })} />}
       {settings.colorMode !== 'original' && <Toggle checked={settings.dither} onChange={dither => patch({ dither })}>{t("抖动 · 混合相邻色块")}</Toggle>}
       <Toggle checked={settings.hardAlpha} onChange={hardAlpha => patch({ hardAlpha })}>{t("透明度硬边阈值")}</Toggle>

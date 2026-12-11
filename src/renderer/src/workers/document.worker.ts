@@ -3,6 +3,7 @@ import { buildExport } from '../../../core/export'
 import { importGrid, importAsepriteSheet } from '../../../core/sheet-import'
 import { remapDocument } from '../../../core/recolor'
 import { smoothColors } from '../../../core/color-smoothing'
+import { adjustColors } from '../../../core/color-adjustment'
 import { setLocale } from '../../../shared/i18n'
 import { importGodot } from '../../../core/godot-import'
 import { decodeSequence, importSequence } from '../../../core/sequence-import'
@@ -20,6 +21,7 @@ self.onmessage = (event: MessageEvent) => {
       action === 'godot' ? importGodot(args.bundle) :
       action === 'recolor' ? (() => { remapDocument(args.doc, args.frames); return args.doc })() :
       action === 'smooth' ? smoothColors(args.doc, args.frames, args.strength, (stage, progress) => self.postMessage({ id, stage, progress })) :
+      action === 'adjust' ? adjustColors(args.doc, args.frames, args.layers, args.selection, args.settings, (stage, progress) => self.postMessage({ id, stage, progress })) :
       buildExport(args.doc, args.settings, args.context, (stage, progress) => self.postMessage({ id, stage, progress }))
     self.postMessage({ id, result })
   } catch (error) { self.postMessage({ id, error: error instanceof Error ? error.message : String(error) }) }

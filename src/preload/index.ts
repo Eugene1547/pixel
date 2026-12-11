@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { DesktopAPI } from '../shared/types'
 
 const api: DesktopAPI = {
@@ -8,6 +8,10 @@ const api: DesktopAPI = {
   getPaletteLibrary: () => ipcRenderer.invoke('palettes:get'),
   setPaletteLibrary: value => ipcRenderer.invoke('palettes:set', value),
   openFile: kind => ipcRenderer.invoke('file:open', kind),
+  droppedProjectPath: file => {
+    const path = webUtils.getPathForFile(file)
+    return path ? ipcRenderer.invoke('file:register-dropped-project', path) : Promise.resolve(null)
+  },
   openPNGSequence: () => ipcRenderer.invoke('file:open-png-sequence'),
   openReferenceImages: () => ipcRenderer.invoke('file:open-references'),
   readGodot: path => ipcRenderer.invoke('godot:read', path),
@@ -16,16 +20,15 @@ const api: DesktopAPI = {
   exportFiles: (directory, files) => ipcRenderer.invoke('export:write', directory, files),
   savePNG: (bytes, name) => ipcRenderer.invoke('file:save-png', bytes, name),
   savePalette: (bytes, name) => ipcRenderer.invoke('file:save-palette', bytes, name),
-  writeRecovery: bytes => ipcRenderer.invoke('recovery:write', bytes),
+  writeRecovery: (entry, revision) => ipcRenderer.invoke('recovery:write', entry, revision),
   readRecovery: () => ipcRenderer.invoke('recovery:read'),
-  clearRecovery: () => ipcRenderer.invoke('recovery:clear'),
+  clearRecovery: (id, revision) => ipcRenderer.invoke('recovery:clear', id, revision),
   recentFiles: () => ipcRenderer.invoke('recent:list'),
   openRecent: path => ipcRenderer.invoke('recent:open', path),
   clipboardImage: () => ipcRenderer.invoke('clipboard:image'),
   copyImage: bytes => ipcRenderer.invoke('clipboard:copy', bytes),
   showInFolder: path => ipcRenderer.invoke('shell:reveal', path),
   setDirty: dirty => ipcRenderer.send('document:dirty', dirty),
-  confirmDiscard: () => ipcRenderer.invoke('document:confirm-discard'),
   finishClose: () => ipcRenderer.invoke('document:finish-close'),
   onMenu: callback => {
     const listener = (_event: Electron.IpcRendererEvent, action: string) => callback(action)

@@ -4,6 +4,7 @@ import type { Point, Rect, ReferenceImage } from '../../../shared/types'
 import { resizeReference, MAX_REFERENCE_SIZE, type ReferenceCorner } from '../../../core/reference'
 import { clipRect, compositeFrame, floodFill, linePoints, paintPath, perfectPath, rectFromPoints, shapePoints, translatePixels } from '../../../core/pixels'
 import { selected } from '../../../core/selection'
+import { floatingPreview, floatingUnchanged, stretchRect, transformHit, TRANSFORM_HANDLES, type FloatingSelection, type TransformHandle } from '../../../core/selection-transform'
 import { useEditor, currentColor, pickColor, type Tool } from '../store'
 import { Maximize, Minus, Plus, Grid2X2, Repeat2 } from 'lucide-react'
 import { IconButton } from './common'
@@ -20,6 +21,8 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
   const [altPressed, setAltPressed] = useState(false), [panning, setPanning] = useState(false)
   const referenceGesture = useRef<ReferenceGesture | null>(null), referenceImages = useRef(new Map<Uint8Array, ImageBitmap>())
   const [referenceCursor, setReferenceCursor] = useState('default')
+  const [transformCursor, setTransformCursor] = useState('move')
+  const transformGesture = useRef<{ rect: Rect; start: Point; handle: TransformHandle | 'move'; before: FloatingSelection | null } | null>(null)
   useEffect(() => {
     let cancelled = false
     const refs = doc.references ?? [], bytes = new Set(refs.map(ref => ref.bytes))
@@ -61,9 +64,10 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     observer.observe(host.current!); return () => observer.disconnect()
   }, [])
   useEffect(() => {
+    if (state.viewReady) return
     const node = host.current!
-    state.set({ zoom: Math.max(0.25, Math.min(12, Math.floor(Math.min((node.clientWidth - 100) / doc.width, (node.clientHeight - 110) / doc.height) * 4) / 4)), pan: { x: 0, y: 0 } })
-  }, [doc.id])
+    state.set({ viewReady: true, zoom: Math.max(0.25, Math.min(12, Math.floor(Math.min((node.clientWidth - 100) / doc.width, (node.clientHeight - 110) / doc.height) * 4) / 4)), pan: { x: 0, y: 0 } })
+  }, [state.activeSessionId, state.viewReady])
   useEffect(() => {
     const el = canvas.current!, dpr = window.devicePixelRatio || 1
     el.width = Math.round(size.width * dpr); el.height = Math.round(size.height * dpr)
@@ -107,23 +111,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
         if (frame) draw(compositeFrame(doc, frame.id), 0, 0, doc.width, doc.height, state.onionOpacity / distance, state.onionTint ? side < 0 ? [231, 126, 115] : [117, 199, 219] : undefined)
       }
     }
-    draw(main)
-    if (state.floating) {
-      // Remove cut source from the preview without mutating the project.
-      const float = state.floating
-      if (float.cut && float.sourceRect) {
-        const cid = doc.cels[frameId]?.[state.layerId]
-        if (cid) {
-          const p = doc.contents[cid].slice(), r = float.sourceRect
-          for (let y = Math.max(0, r.y); y < Math.min(doc.height, r.y + r.height); y++) for (let x = Math.max(0, r.x); x < Math.min(doc.width, r.x + r.width); x++) if (selected(r, x, y)) p.fill(0, (y * doc.width + x) * 4, (y * doc.width + x) * 4 + 4)
-          ctx.fillStyle = ctx.createPattern(tile, 'repeat')!; ctx.fillRect(origin.x, origin.y, doc.width * zoom, doc.height * zoom)
-          drawReferences(true)
-          draw(compositeFrame({ ...doc, contents: { ...doc.contents, [cid]: p } }, frameId))
-        }
-      }
-      ctx.save(); ctx.beginPath(); ctx.rect(origin.x, origin.y, doc.width * zoom, doc.height * zoom); ctx.clip()
-      draw(float.pixels, float.x, float.y, float.width, float.height); ctx.restore()
-    }
+    draw(state.floating ? floatingPreview(doc, state.floating, frameId, state.layerId) : main)
     if (state.grid && zoom >= 6) {
       ctx.strokeStyle = token('--canvas-grid'); ctx.lineWidth = 1 / dpr; ctx.beginPath()
       for (let x = 1; x < doc.width; x++) { ctx.moveTo(origin.x + x * zoom, origin.y); ctx.lineTo(origin.x + x * zoom, origin.y + doc.height * zoom) }
@@ -147,6 +135,15 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
         ctx.stroke()
       } else ctx.strokeRect(origin.x + r.x * zoom, origin.y + r.y * zoom, r.width * zoom, r.height * zoom)
       ctx.restore()
+      if (state.tool === 'move' && !state.playing) {
+        ctx.setLineDash([]); ctx.strokeStyle = token('--canvas-mark'); ctx.fillStyle = token('--panel'); ctx.lineWidth = 1
+        const x = origin.x + r.x * zoom, y = origin.y + r.y * zoom
+        ctx.strokeRect(x, y, r.width * zoom, r.height * zoom)
+        for (const [, xx, yy] of TRANSFORM_HANDLES) {
+          ctx.fillRect(x + r.width * zoom * xx - 4, y + r.height * zoom * yy - 4, 8, 8)
+          ctx.strokeRect(x + r.width * zoom * xx - 4, y + r.height * zoom * yy - 4, 8, 8)
+        }
+      }
     }
     if (cursor && !state.referenceEditing && !altPressed && !state.spacePan && !panning && ['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(state.tool) && !state.playing) {
       const start = Math.floor((state.brushSize - 1) / 2); ctx.strokeStyle = token('--canvas-mark'); ctx.lineWidth = 1
@@ -206,6 +203,15 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       }
       return
     }
+    const transformRect = current.floating ?? current.selection
+    if (tool === 'move' && transformRect) {
+      const start = referenceLocation(event), handle = transformHit(transformRect, start, 7 / zoom)
+      if (handle) {
+        const before = current.floating
+        if (current.beginTransform()) transformGesture.current = { rect: { x: transformRect.x, y: transformRect.y, width: transformRect.width, height: transformRect.height }, start, handle, before }
+      }
+      return
+    }
     if (point.x < 0 || point.y < 0 || point.x >= doc.width || point.y >= doc.height) return
     if (tool === 'eyedropper') { pickColor(point.x, point.y); return }
     if (current.playing) current.set({ playing: false })
@@ -218,16 +224,23 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     stroke.current = s
     if (tool === 'fill') { current.paintCommit(floodFill(original, doc.width, doc.height, point, { color: currentColor(), size: 1, opacity: current.paintOpacity, selection: current.selection, alphaLock: layer.alphaLock })); stroke.current = null }
     else if (tool === 'selection') current.set({ selection: { ...point, width: 1, height: 1 } })
-    else if (tool === 'move' && !current.floating && current.selection) {
-      if (layer.locked) { current.notify(t("请先解锁当前图层。")); stroke.current = null; return }
-      const copy = current.copyPixels()
-      if (copy) current.set({ floating: { ...copy, mask: current.selection.mask, x: current.selection.x, y: current.selection.y, cut: true, sourceRect: current.selection } })
-    } else if (['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(tool)) drawStroke(s, point)
+    else if (['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(tool)) drawStroke(s, point)
   }
   const move = (event: React.PointerEvent<HTMLCanvasElement>) => {
     setAltPressed(event.altKey)
     const point = location(event); setCursor(point.x >= 0 && point.y >= 0 && point.x < doc.width && point.y < doc.height ? point : null)
     const currentRef = useEditor.getState()
+    if (currentRef.tool === 'move' && !currentRef.spacePan && !event.altKey && !currentRef.referenceEditing) {
+      const position = referenceLocation(event), gesture = transformGesture.current, rect = currentRef.floating ?? currentRef.selection
+      if (gesture && currentRef.floating) {
+        const delta = { x: Math.round(position.x - gesture.start.x), y: Math.round(position.y - gesture.start.y) }
+        if (gesture.handle === 'move') currentRef.set({ floating: { ...currentRef.floating, x: gesture.rect.x + delta.x, y: gesture.rect.y + delta.y } })
+        else currentRef.resizeFloating(stretchRect(gesture.rect, gesture.handle, delta, event.shiftKey ? !currentRef.transformAspect : currentRef.transformAspect))
+        return
+      }
+      const hit = rect && transformHit(rect, position, 7 / zoom)
+      setTransformCursor(hit === 'n' || hit === 's' ? 'ns-resize' : hit === 'e' || hit === 'w' ? 'ew-resize' : hit === 'nw' || hit === 'se' ? 'nwse-resize' : hit === 'ne' || hit === 'sw' ? 'nesw-resize' : hit === 'move' ? 'move' : 'crosshair')
+    }
     if (stroke.current?.tool === 'pan') {
       const s = stroke.current
       currentRef.set({ pan: { x: s.pan.x + event.clientX - s.screen.x, y: s.pan.y + event.clientY - s.screen.y } }); return
@@ -253,6 +266,12 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
   }
   const up = () => {
     setPanning(false)
+    if (transformGesture.current) {
+      transformGesture.current = null
+      const current = useEditor.getState()
+      if (current.floating && floatingUnchanged(current.floating)) current.cancelFloating()
+      return
+    }
     const gesture = referenceGesture.current, current = useEditor.getState(), preview = current.referencePreview
     referenceGesture.current = null
     if (gesture && preview?.id === gesture.id) {
@@ -267,8 +286,10 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
   }
   return <div className="canvas-workspace" onPointerEnter={() => state.set({ pointerArea: 'canvas' })} onPointerLeave={() => state.set({ pointerArea: null })} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const files = Array.from(e.dataTransfer.files); if (files.length) onDropImage(files) }}>
     <div className="canvas-stage" ref={host}>
-    <div className="canvas-caption"><button className="canvas-size-button" aria-label={t('画布尺寸')} data-tooltip={t('调整画布尺寸')} onClick={onResize}>{doc.width} × {doc.height} px</button><span>{t("透明画布")}</span></div>
-    <canvas ref={canvas} tabIndex={0} aria-label={t("像素画布")} data-testid="editor-canvas" style={{ width: size.width, height: size.height, cursor: panning ? 'grabbing' : state.spacePan ? 'grab' : state.referenceEditing ? referenceCursor : altPressed || state.tool === 'eyedropper' ? eyedropperCursor : state.tool === 'fill' ? fillCursor : state.tool === 'pan' ? 'grab' : 'crosshair' }} onPointerEnter={e => setAltPressed(e.altKey)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { stroke.current = null; setPanning(false); referenceGesture.current = null; state.set({ referencePreview: null }); setRevision(r => r + 1) }} onPointerLeave={() => setCursor(null)} onContextMenu={e => e.preventDefault()} onWheel={e => {
+    <div className="canvas-caption"><button className="canvas-size-button" aria-label={t('画布尺寸')} data-tooltip={t('调整画布尺寸')} onClick={onResize}>{doc.width} × {doc.height} px</button><span>{t("透明画布")}</span>
+      <span className="canvas-auxiliary-actions"><button aria-pressed={state.auxiliary === 'reference'} onClick={() => state.set({ auxiliary: state.auxiliary === 'reference' ? null : 'reference' })}>{t('参考')}</button><button aria-pressed={state.auxiliary === 'preview'} onClick={() => state.set({ auxiliary: state.auxiliary === 'preview' ? null : 'preview' })}>{t('预览')}</button></span>
+    </div>
+    <canvas ref={canvas} tabIndex={0} aria-label={t("像素画布")} data-testid="editor-canvas" style={{ width: size.width, height: size.height, cursor: panning ? 'grabbing' : state.spacePan ? 'grab' : state.referenceEditing ? referenceCursor : altPressed || state.tool === 'eyedropper' ? eyedropperCursor : state.tool === 'fill' ? fillCursor : state.tool === 'pan' ? 'grab' : state.tool === 'move' ? transformCursor : 'crosshair' }} onPointerEnter={e => setAltPressed(e.altKey)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { stroke.current = null; setPanning(false); referenceGesture.current = null; if (transformGesture.current) state.set({ floating: transformGesture.current.before }); transformGesture.current = null; state.set({ referencePreview: null }); setRevision(r => r + 1) }} onPointerLeave={() => setCursor(null)} onContextMenu={e => e.preventDefault()} onWheel={e => {
       if (e.ctrlKey || e.metaKey) {
         const next = Math.max(0.25, Math.min(64, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)))
         state.set({ zoom: next })

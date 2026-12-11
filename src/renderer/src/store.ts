@@ -7,11 +7,17 @@ import { colorToHex, hexToColor, paletteMapper } from '../../core/color'
 import { remapDocument, type RecolorScope } from '../../core/recolor'
 import { blend, compositeFrame, contains, cropPixels, flipPixels, resizePixels, translatePixels } from '../../core/pixels'
 import { colorSelection, flipSelection, moveSelection } from '../../core/selection'
+import { documentsEqual } from '../../core/document-equality'
+import { applyFloating, createSelectionFloat, flipFloating, resizeFloating, type FloatingSelection } from '../../core/selection-transform'
 
 export type Tool = 'brush' | 'eraser' | 'fill' | 'eyedropper' | 'selection' | 'wand' | 'move' | 'line' | 'rectangle' | 'ellipse' | 'pan'
 type HistoryEntry = { before: PixelDocument; after: PixelDocument; label: string }
-interface Floating { pixels: Uint8ClampedArray; width: number; height: number; x: number; y: number; mask?: Uint8Array; cut: boolean; sourceRect: Selection | null }
 interface EditorState {
+  activeSessionId: string
+  sessions: DocumentSession[]
+  viewReady: boolean
+  auxiliary: 'reference' | 'preview' | null
+  previewScale: number
   doc: PixelDocument
   path: string | null
   savedDoc: PixelDocument | null
@@ -36,7 +42,8 @@ interface EditorState {
   wandContiguous: boolean
   wandSampleLayer: boolean
   wandSeed: Point | null
-  floating: Floating | null
+  floating: FloatingSelection | null
+  transformAspect: boolean
   zoom: number
   pan: { x: number; y: number }
   grid: boolean
@@ -59,6 +66,10 @@ interface EditorState {
   set: (value: Partial<EditorState>) => void
   transact: (label: string, change: (doc: PixelDocument) => void) => boolean
   load: (doc: PixelDocument, path?: string | null, saved?: boolean) => void
+  initialize: (doc: PixelDocument) => void
+  activateSession: (sessionId: string) => void
+  closeSession: (sessionId: string) => void
+  markSaved: (sessionId: string, snapshot: PixelDocument, path: string | null) => void
   undo: () => void
   redo: () => void
   notify: (message: string, kind?: 'success' | 'error' | 'info') => void
@@ -69,7 +80,9 @@ interface EditorState {
   importLayer: (source: ImageSource, palette?: string[]) => boolean
   removeLayer: () => void
   duplicateLayer: () => void
-  mergeLayer: () => void
+  mergeLayer: (direction?: 'up' | 'down') => void
+  reorderLayer: (sourceId: string, targetId: string, edge?: 'above' | 'below') => void
+  moveLayer: (direction: 'up' | 'down') => void
   reorderFrame: (sourceId: string, targetId: string) => void
   makeClip: () => void
   unlink: () => void
@@ -82,11 +95,42 @@ interface EditorState {
   pastePixels: (pixels: Uint8ClampedArray, width: number, height: number) => void
   confirmFloating: () => void
   cancelFloating: () => void
+  beginTransform: () => boolean
+  resizeFloating: (rect: { x: number; y: number; width: number; height: number }) => boolean
   paintCommit: (pixels: Uint8ClampedArray) => void
   recolor: (scope: RecolorScope) => void
   selectColor: (point: Point) => void
 }
+const sessionKeys = [
+  'doc', 'path', 'savedDoc', 'frameId', 'layerId', 'selectedFrames', 'clipId', 'selection', 'wandSeed',
+  'floating', 'history', 'future', 'zoom', 'pan', 'timeline', 'grid', 'tiled', 'onion', 'onionBefore', 'onionAfter',
+  'onionOpacity', 'onionTint', 'referenceId', 'referenceEditing', 'referencePreview', 'viewReady', 'auxiliary', 'previewScale'
+] as const
+export type DocumentSession = Pick<EditorState, typeof sessionKeys[number]> & { sessionId: string }
+function captureSession(state: EditorState): DocumentSession {
+  return Object.assign({ sessionId: state.activeSessionId }, Object.fromEntries(sessionKeys.map(key => [key, state[key]]))) as DocumentSession
+}
+export function editorSessions(state: EditorState): DocumentSession[] {
+  return state.sessions.map(session => session.sessionId === state.activeSessionId ? captureSession(state) : session)
+}
+export function sessionDirty(session: Pick<DocumentSession, 'doc' | 'savedDoc' | 'floating'>): boolean {
+  return !!session.floating || !session.savedDoc || !documentsEqual(session.doc, session.savedDoc)
+}
+function newSession(doc: PixelDocument, path: string | null = null, saved = true): DocumentSession {
+  return {
+    sessionId: id(), doc, path, savedDoc: saved ? doc : null, frameId: doc.frames[0].id, layerId: doc.layers[doc.layers.length - 1].id,
+    selectedFrames: [doc.frames[0].id], clipId: doc.clips[0]?.id ?? null, selection: null, wandSeed: null, floating: null, history: [], future: [],
+    pan: { x: 0, y: 0 }, zoom: Math.max(1, Math.min(16, Math.floor(400 / Math.max(doc.width, doc.height)))), timeline: doc.frames.length > 1,
+    grid: true, tiled: false, onion: false, onionBefore: 1, onionAfter: 1, onionOpacity: 0.25, onionTint: true,
+    referenceId: doc.references?.[0]?.id ?? null, referenceEditing: false, referencePreview: null, viewReady: false, auxiliary: null, previewScale: 1
+  }
+}
+function activate(session: DocumentSession) {
+  const { sessionId, ...values } = session
+  return { ...values, activeSessionId: sessionId, playing: false, spacePan: false, pointerArea: null }
+}
 const initial = createDocument()
+const initialSession = newSession(initial)
 function historyMemory(entries: HistoryEntry[]): number {
   const arrays = new Set<Uint8Array | Uint8ClampedArray>()
   for (const entry of entries) for (const doc of [entry.before, entry.after]) {
@@ -112,12 +156,13 @@ function transform(state: EditorState, label: string, fn: (pixels: Uint8ClampedA
   })
 }
 export const useEditor = create<EditorState>((set, get) => ({
+  sessions: [initialSession], activeSessionId: initialSession.sessionId, viewReady: false, auxiliary: null, previewScale: 1,
   doc: initial, path: null, savedDoc: initial, frameId: initial.frames[0].id, layerId: initial.layers[0].id,
   selectedFrames: [initial.frames[0].id], clipId: null, tool: 'brush', color: '#73bed3', brushSize: 1, perfect: true, filled: false,
   paintOpacity: 1, eraserOpacity: 1, spacePan: false, pointerArea: null,
   referenceId: null, referenceEditing: false, referencePreview: null,
   selection: null, wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
-  floating: null, zoom: 12, pan: { x: 0, y: 0 }, grid: true, tiled: false, timeline: false,
+  floating: null, transformAspect: true, zoom: 12, pan: { x: 0, y: 0 }, grid: true, tiled: false, timeline: false,
   onion: false, onionBefore: 1, onionAfter: 1, onionOpacity: 0.25, onionTint: true, sampleLayer: false,
   moveScope: 'cel', frameScope: 'current', step: 1, wrap: false, playing: false, history: [], future: [], notice: null,
   set: value => {
@@ -131,19 +176,45 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       if (get().floating && label !== '确认浮动内容') throw new Error('请先确认或取消浮动选区。')
       const before = get().doc, after = draftDocument(before)
-      change(after); collectUnused(after); checkMemory(after)
+      change(after)
+      // A blank edit must not create a persistent empty cel or an undo step.
+      for (const frame of after.frames) for (const layer of after.layers) {
+        const contentId = after.cels[frame.id]?.[layer.id]
+        if (contentId && before.cels[frame.id]?.[layer.id] === null && after.contents[contentId]?.every(value => value === 0))
+          after.cels[frame.id][layer.id] = null
+      }
+      collectUnused(after); checkMemory(after)
+      if (documentsEqual(before, after)) return true
       const history = [...get().history, { before, after, label }]
       while (history.length > 100 || (history.length > 1 && historyMemory(history) > 128 * 1024 * 1024)) history.shift()
       set({ doc: after, history, future: [], wandSeed: null })
       return true
     } catch (error) { get().notify(error instanceof Error ? error.message : String(error), 'error'); return false }
   },
-  load: (doc, path = null, saved = true) => set({
-    doc, path, savedDoc: saved ? doc : null, frameId: doc.frames[0].id, layerId: doc.layers[doc.layers.length - 1].id,
-    selectedFrames: [doc.frames[0].id], clipId: doc.clips[0]?.id ?? null, selection: null, wandSeed: null, floating: null, history: [], future: [],
-    playing: false, spacePan: false, pan: { x: 0, y: 0 }, zoom: Math.max(1, Math.min(16, Math.floor(400 / Math.max(doc.width, doc.height)))), timeline: doc.frames.length > 1,
-    referenceId: doc.references?.[0]?.id ?? null, referenceEditing: false, referencePreview: null
-  }),
+  initialize: doc => { const session = newSession(doc); set({ sessions: [session], ...activate(session) }) },
+  load: (doc, path = null, saved = true) => {
+    const sessions = editorSessions(get()), existing = path && sessions.find(session => session.path === path)
+    if (existing) { set({ sessions, ...activate(existing) }); return }
+    const session = newSession(doc, path, saved)
+    set({ sessions: [...sessions, session], ...activate(session) })
+  },
+  activateSession: sessionId => {
+    const state = get()
+    if (sessionId === state.activeSessionId) return
+    const sessions = editorSessions(state), session = sessions.find(session => session.sessionId === sessionId)
+    if (session) set({ sessions, ...activate(session) })
+  },
+  closeSession: sessionId => {
+    const state = get(), sessions = editorSessions(state), index = sessions.findIndex(session => session.sessionId === sessionId)
+    if (index < 0) return
+    sessions.splice(index, 1)
+    if (!sessions.length) { const session = newSession(createDocument()); set({ sessions: [session], ...activate(session) }); return }
+    set({ sessions, ...(state.activeSessionId === sessionId ? activate(sessions[Math.min(index, sessions.length - 1)]) : {}) })
+  },
+  markSaved: (sessionId, snapshot, path) => {
+    const state = get(), sessions = editorSessions(state).map(session => session.sessionId === sessionId ? { ...session, savedDoc: snapshot, path } : session)
+    set({ sessions, ...(state.activeSessionId === sessionId ? { savedDoc: snapshot, path } : {}) })
+  },
   undo: () => {
     const state = get(), entry = state.history[state.history.length - 1]
     if (!entry) return
@@ -216,27 +287,49 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
     })) set({ layerId })
   },
-  mergeLayer: () => {
-    const state = get(); let lowerId = ''
-    if (state.transact('向下合并图层', doc => {
+  mergeLayer: (direction = 'down') => {
+    const state = get(); let destinationId = ''
+    if (state.transact(direction === 'up' ? '向上合并图层' : '向下合并图层', doc => {
       const index = doc.layers.findIndex(l => l.id === state.layerId)
-      if (index < 1) throw new Error('当前图层下方没有图层。')
-      const upper = doc.layers[index], lower = doc.layers[index - 1]; lowerId = lower.id
+      const other = index + (direction === 'up' ? 1 : -1)
+      if (index < 0 || other < 0 || other >= doc.layers.length) throw new Error(direction === 'up' ? '当前图层上方没有图层。' : '当前图层下方没有图层。')
+      const upper = doc.layers[Math.max(index, other)], lower = doc.layers[Math.min(index, other)]
+      const destination = doc.layers[other], removed = doc.layers[index]; destinationId = destination.id
       if (upper.locked || lower.locked) throw new Error('请先解锁参与合并的图层。')
-      detachPartialLinks(doc, doc.frames.map(f => f.id), [lower.id])
+      const merged = new Map<string, string>()
       for (const frame of doc.frames) {
-        const contentId = doc.cels[frame.id][upper.id], source = contentId && doc.contents[contentId]
-        if (source) {
-          const newId = id(), existing = doc.cels[frame.id][lower.id]
-          const output = existing ? doc.contents[existing].slice() : new Uint8ClampedArray(doc.width * doc.height * 4)
-          for (let i = 0; i < source.length; i += 4) blend(output, i, source, i)
-          doc.contents[newId] = output; doc.cels[frame.id][lower.id] = newId
+        const lowerContent = lower.visible ? doc.cels[frame.id][lower.id] : null, upperContent = upper.visible ? doc.cels[frame.id][upper.id] : null
+        if (lowerContent || upperContent) {
+          const key = `${lowerContent ?? ''}:${upperContent ?? ''}`
+          if (!merged.has(key)) {
+            checkMemory(doc, doc.width * doc.height * 4)
+            const output = lowerContent ? doc.contents[lowerContent].slice() : new Uint8ClampedArray(doc.width * doc.height * 4)
+            const source = upperContent && doc.contents[upperContent]
+            if (source) for (let i = 0; i < source.length; i += 4) blend(output, i, source, i)
+            const contentId = id(); doc.contents[contentId] = output; merged.set(key, contentId)
+          }
+          doc.cels[frame.id][destination.id] = merged.get(key)!
+        } else {
+          doc.cels[frame.id][destination.id] = null
         }
-        delete doc.cels[frame.id][upper.id]
+        delete doc.cels[frame.id][removed.id]
       }
+      destination.visible = upper.visible || lower.visible
       doc.layers.splice(index, 1)
-    })) set({ layerId: lowerId })
+    })) set({ layerId: destinationId })
   },
+  moveLayer: direction => get().transact(direction === 'up' ? '上移图层' : '下移图层', doc => {
+    const index = doc.layers.findIndex(layer => layer.id === get().layerId), target = index + (direction === 'up' ? 1 : -1)
+    if (index >= 0 && target >= 0 && target < doc.layers.length) [doc.layers[index], doc.layers[target]] = [doc.layers[target], doc.layers[index]]
+  }),
+  reorderLayer: (sourceId, targetId, edge = 'above') => get().transact('图层排序', doc => {
+    if (sourceId === targetId || !doc.layers.some(layer => layer.id === targetId)) return
+    const source = doc.layers.find(layer => layer.id === sourceId)
+    if (!source) return
+    doc.layers = doc.layers.filter(layer => layer.id !== sourceId)
+    const index = doc.layers.findIndex(layer => layer.id === targetId)
+    doc.layers.splice(index + (edge === 'above' ? 1 : 0), 0, source)
+  }),
   reorderFrame: (sourceId, targetId) => get().transact('帧排序', doc => {
     const frame = doc.frames.find(f => f.id === sourceId)
     if (!frame || sourceId === targetId) return
@@ -265,7 +358,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   flip: axis => {
     const state = get()
-    if (state.floating) { set({ floating: { ...state.floating, mask: flipSelection(state.floating, axis).mask, pixels: flipPixels(state.floating.pixels, state.floating.width, state.floating.height, axis) } }); return }
+    if (state.floating) { set({ floating: flipFloating(state.floating, axis) }); return }
     if (transform(state, '像素翻转', p => flipPixels(p, state.doc.width, state.doc.height, axis, state.selection)) && state.selection)
       set({ selection: flipSelection(state.selection, axis) })
   },
@@ -331,18 +424,29 @@ export const useEditor = create<EditorState>((set, get) => ({
   confirmFloating: () => {
     const state = get(), float = state.floating
     if (!float) return
-    if (state.transact('确认浮动内容', doc => {
-      const target = editablePixels(doc, state.frameId, state.layerId)
-      if (float.cut && float.sourceRect) for (let y = 0; y < doc.height; y++) for (let x = 0; x < doc.width; x++)
-        if (contains(float.sourceRect, x, y)) target.fill(0, (y * doc.width + x) * 4, (y * doc.width + x) * 4 + 4)
-      for (let y = 0; y < float.height; y++) for (let x = 0; x < float.width; x++) {
-        const dx = float.x + x, dy = float.y + y
-        if (dx < 0 || dy < 0 || dx >= doc.width || dy >= doc.height) continue
-        blend(target, (dy * doc.width + dx) * 4, float.pixels, (y * float.width + x) * 4)
-      }
-    })) set({ floating: null, selection: moveSelection({ x: 0, y: 0, width: float.width, height: float.height, mask: float.mask }, state.doc.width, state.doc.height, float.x, float.y) })
+    if (state.transact('确认浮动内容', doc => applyFloating(doc, float, state.frameId, state.layerId)))
+      set({ floating: null, selection: moveSelection({ x: 0, y: 0, width: float.width, height: float.height, mask: float.mask }, state.doc.width, state.doc.height, float.x, float.y) })
   },
   cancelFloating: () => set({ floating: null }),
+  beginTransform: () => {
+    const state = get()
+    if (state.floating) return true
+    if (!state.selection) return false
+    try {
+      const floating = createSelectionFloat(state.doc, targetFrames(state), state.moveScope === 'frame' ? state.doc.layers.map(layer => layer.id) : [state.layerId], state.selection, state.frameId, state.layerId)
+      if (floating) set({ floating, playing: false })
+      return !!floating
+    } catch (error) { state.notify(String(error instanceof Error ? error.message : error), 'error'); return false }
+  },
+  resizeFloating: rect => {
+    const state = get()
+    try {
+      if (!state.floating && !state.beginTransform()) return false
+      const float = get().floating!
+      checkMemory(state.doc, (float.sources?.length ?? 1) * rect.width * rect.height * 4)
+      set({ floating: resizeFloating(float, rect) }); return true
+    } catch (error) { state.notify(String(error instanceof Error ? error.message : error), 'error'); return false }
+  },
   paintCommit: pixels => {
     const state = get()
     const cid = state.doc.cels[state.frameId]?.[state.layerId], original = cid && state.doc.contents[cid]

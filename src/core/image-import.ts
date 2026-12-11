@@ -11,7 +11,7 @@ export function createImageDocument(source: ImageSource, palette?: string[]): Pi
   validateSource(source)
   const doc = createDocument(source.width, source.height, source.name.replace(/\.[^.]+$/, ''))
   editablePixels(doc, doc.frames[0].id, doc.layers[0].id).set(source.pixels)
-  if (palette) doc.palette = [...palette]
+  if (palette) { doc.palette = [...palette]; delete doc.paletteSlots }
   return doc
 }
 
@@ -22,6 +22,6 @@ export function addImageLayer(doc: PixelDocument, frameId: string, source: Image
   editablePixels(doc, frameId, layerId).set(
     resizePixels(source.pixels, source.width, source.height, doc.width, doc.height, false)
   )
-  if (palette) doc.palette = [...palette]
+  if (palette) { doc.palette = [...palette]; delete doc.paletteSlots }
   return layerId
 }

@@ -41,6 +41,7 @@ export interface PixelDocument {
   pivot?: Point
   references?: ReferenceImage[]
   palette: string[]
+  paletteSlots?: (string | null)[]
   paletteConstraint: boolean
   layers: Layer[]
   frames: Frame[]
@@ -76,7 +77,7 @@ export interface ExportFile { name: string; bytes: Uint8Array }
 export interface DialogFile { path: string; name: string; bytes: Uint8Array }
 export interface SavedResult { path: string; name: string }
 export interface ExportResult { directory: string; files: string[] }
-export interface RecoveryEntry { bytes: Uint8Array; savedAt: number }
+export interface RecoveryEntry { id: string; path: string | null; bytes: Uint8Array; savedAt: number }
 export interface DesktopAPI {
   readonly platform: string
   getPreferences(): Promise<import('./i18n').Preferences>
@@ -84,6 +85,7 @@ export interface DesktopAPI {
   getPaletteLibrary(): Promise<import('./palette-library').PaletteLibrary>
   setPaletteLibrary(value: import('./palette-library').PaletteLibrary): Promise<void>
   openFile(kind: 'project' | 'image' | 'palette' | 'json'): Promise<DialogFile | null>
+  droppedProjectPath(file: File): Promise<string | null>
   openPNGSequence(): Promise<DialogFile[]>
   openReferenceImages(): Promise<DialogFile[]>
   readGodot(path: string): Promise<GodotBundle>
@@ -92,9 +94,9 @@ export interface DesktopAPI {
   exportFiles(directory: string, files: ExportFile[]): Promise<ExportResult>
   savePNG(bytes: Uint8Array, name: string): Promise<SavedResult | null>
   savePalette(bytes: Uint8Array, name: string): Promise<SavedResult | null>
-  writeRecovery(bytes: Uint8Array): Promise<void>
-  readRecovery(): Promise<RecoveryEntry | null>
-  clearRecovery(): Promise<void>
+  writeRecovery(entry: Pick<RecoveryEntry, 'id' | 'path' | 'bytes'>, revision: number): Promise<void>
+  readRecovery(): Promise<RecoveryEntry[]>
+  clearRecovery(id: string, revision: number): Promise<void>
   recentFiles(): Promise<string[]>
   openRecent(path: string): Promise<DialogFile>
   clipboardImage(): Promise<ImageSource | null>
@@ -102,7 +104,6 @@ export interface DesktopAPI {
   showInFolder(path: string): Promise<void>
   setDirty(dirty: boolean): void
   onMenu(callback: (action: string) => void): () => void
-  confirmDiscard(): Promise<boolean>
   finishClose(): Promise<void>
 }
 declare global { interface Window { desktop?: DesktopAPI } }

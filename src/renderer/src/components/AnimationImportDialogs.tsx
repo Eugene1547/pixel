@@ -8,9 +8,9 @@ import { useEditor } from '../store'
 import { openFile, processDocument, type TaskHandler } from '../services'
 import { Modal, NumberField, PixelPreview, Toggle } from './common'
 
-interface ImportProps { onClose: () => void; onBusy: TaskHandler; confirmReplace: () => Promise<boolean> }
+interface ImportProps { onClose: () => void; onBusy: TaskHandler }
 
-export function SheetDialog({ source, onClose, onBusy, confirmReplace }: ImportProps & { source: ImageSource }) {
+export function SheetDialog({ source, onClose, onBusy }: ImportProps & { source: ImageSource }) {
   const [grid, setGrid] = useState<SheetGrid>({ width: Math.min(32, source.width), height: Math.min(32, source.height), padding: 0, offsetX: 0, offsetY: 0, count: 0, durationMs: 100 })
   const [json, setJSON] = useState<unknown>(null), [jsonName, setJSONName] = useState(''), [error, setError] = useState('')
   const [applying, setApplying] = useState(false), applyingRef = useRef(false), [activeCell, setActiveCell] = useState(0)
@@ -33,7 +33,6 @@ export function SheetDialog({ source, onClose, onBusy, confirmReplace }: ImportP
     applyingRef.current = true; setApplying(true); setError(''); onBusy(t('正在切分动画图集…'))
     try {
       const doc = await processDocument<PixelDocument>(jsonName ? 'aseprite' : 'grid', { source, grid, json })
-      if (!await confirmReplace()) return
       useEditor.getState().load(doc, null, false); onClose()
     } catch (e) { setError(errorText(e)) }
     finally { applyingRef.current = false; setApplying(false); onBusy(null) }
@@ -92,7 +91,7 @@ export function SheetDialog({ source, onClose, onBusy, confirmReplace }: ImportP
   </Modal>
 }
 
-export function SequenceDialog({ sources, onClose, onBusy, confirmReplace }: ImportProps & { sources: ImageSource[] }) {
+export function SequenceDialog({ sources, onClose, onBusy }: ImportProps & { sources: ImageSource[] }) {
   const [settings, setSettings] = useState<SequenceSettings>({ name: sources[0].name.replace(/\.[^.]+$/, '').replace(/[_-]?\d+$/, '').slice(0, 80) || t('未命名素材'), clipName: 'idle', durationMs: 100, align: 'center' })
   const [index, setIndex] = useState(0), [error, setError] = useState(''), [applying, setApplying] = useState(false), applyingRef = useRef(false)
   const size = useMemo(() => sequenceSize(sources), [sources])
@@ -104,7 +103,6 @@ export function SequenceDialog({ sources, onClose, onBusy, confirmReplace }: Imp
     applyingRef.current = true; setApplying(true); setError(''); onBusy(t('正在导入 PNG 序列…'))
     try {
       const doc = await processDocument<PixelDocument>('sequence', { sources, settings })
-      if (!await confirmReplace()) return
       useEditor.getState().load(doc, null, false); onClose()
     } catch (e) { setError(errorText(e)) }
     finally { applyingRef.current = false; setApplying(false); onBusy(null) }

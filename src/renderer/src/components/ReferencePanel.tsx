@@ -23,10 +23,9 @@ function ReferenceNumber({ label, value, min, max, onChange }: { label: string; 
 }
 export function ReferencePanel() {
   const s = useEditor(), refs = s.doc.references ?? [], selected = refs.find(ref => ref.id === s.referenceId) ?? refs[refs.length - 1]
-  const panel = useRef<HTMLDetailsElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const progress = useRef<HTMLSpanElement>(null)
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
-  useEffect(() => { if (s.referenceEditing) setOpen(true) }, [s.referenceEditing])
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!busy) return
     const frame = requestAnimationFrame(() => progress.current?.scrollIntoView({ block: 'nearest' }))
@@ -41,15 +40,15 @@ export function ReferencePanel() {
   }
   const add = async (replace = false) => {
     if (busy) return
-    const docId = s.doc.id, targetId = selected?.id
-    setBusy(true); setOpen(true)
+    const sessionId = s.activeSessionId, targetId = selected?.id
+    setBusy(true)
     try {
       const files = replace ? await openFile('image').then(file => file ? [file] : []) : await openReferenceImages()
       if (!files.length) return
       const images: ReferenceImage[] = []
       for (const file of files) images.push(await readReferenceImage(file))
       const current = useEditor.getState()
-      if (current.doc.id !== docId) return
+      if (current.activeSessionId !== sessionId) return
       const applied = current.transact(t(replace ? '替换参考图' : '添加参考图'), doc => {
         if (replace) {
           const ref = doc.references?.find(ref => ref.id === targetId)
@@ -81,8 +80,7 @@ export function ReferencePanel() {
     if (selected.keepAspect) patch[axis === 'width' ? 'height' : 'width'] = value * (axis === 'width' ? selected.height / selected.width : selected.width / selected.height)
     change(patch)
   }
-  return <details className="reference-panel" ref={panel} open={open} onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>{t('参考')}<span className="panel-count">{refs.length || ''}</span></summary>
+  return <div className="reference-panel" ref={panel}>
     <div className="reference-body">
       <button className="reference-add" aria-busy={busy} disabled={busy || refs.length >= 32 || !!s.floating} onClick={() => void add()}>
         {busy ? <LoaderCircle size={14} className="spinner" /> : <ImagePlus size={14} />}
@@ -121,5 +119,5 @@ export function ReferencePanel() {
         <p className="reference-help">{t('仅作参考，不参与导出。')}</p>
       </fieldset>}
     </div>
-  </details>
+  </div>
 }

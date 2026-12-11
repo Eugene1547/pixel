@@ -56,7 +56,7 @@ export function ColorSmoothingDialog({ onClose }: { onClose: () => void }) {
       if (useEditor.getState().doc !== result.source) throw new Error(t('工程已改变，请等待新预览后再应用。'))
       if (s.transact(t('颜色平滑'), doc => {
         Object.assign(doc, current.doc)
-        if (savedId) doc.palette = [...current.palette]
+        if (savedId) { doc.palette = [...current.palette]; delete doc.paletteSlots }
       })) {
         if (savedId) {
           usePaletteLibrary.setState({ activeId: savedId, activeDocumentId: s.doc.id })

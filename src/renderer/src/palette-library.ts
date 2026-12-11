@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { t, errorText } from '../../shared/i18n'
-import { EMPTY_PALETTE_LIBRARY, normalizeColors, paletteName, validatePaletteLibrary, type PaletteLibrary, type SavedPalette } from '../../shared/palette-library'
+import { EMPTY_PALETTE_LIBRARY, normalizePalette, paletteName, validatePaletteLibrary, type PaletteData, type PaletteLibrary, type SavedPalette } from '../../shared/palette-library'
 
 const key = 'pixel-workshop.palette-library'
 function readCache(): PaletteLibrary {
@@ -35,7 +35,7 @@ function mutate(change: (palettes: SavedPalette[]) => SavedPalette[]): Promise<v
     const state = usePaletteLibrary.getState()
     if (!state.ready) throw new Error(t('色板库尚未读取，请重试。'))
     usePaletteLibrary.setState({ busy: true, error: '' })
-    const next = validatePaletteLibrary({ version: 1, palettes: change(state.palettes.map(p => ({ ...p, colors: [...p.colors] }))) })
+    const next = validatePaletteLibrary({ version: 1, palettes: change(state.palettes.map(p => ({ ...p, colors: [...p.colors], ...(p.slots ? { slots: [...p.slots] } : {}) }))) })
     if (window.desktop) await window.desktop.setPaletteLibrary(next)
     else {
       try { localStorage.setItem(key, JSON.stringify(next)) } catch { throw new Error(t('浏览器无法保存色板，请检查存储空间。')) }
@@ -50,13 +50,13 @@ function mutate(change: (palettes: SavedPalette[]) => SavedPalette[]): Promise<v
   pending = operation.catch(() => {})
   return operation
 }
-export async function saveLibraryPalette(name: string, colors: string[], updateId?: string): Promise<string> {
-  const nextId = updateId ?? crypto.randomUUID(), normalized = normalizeColors(colors), title = paletteName(name)
+export async function saveLibraryPalette(name: string, colors: string[], updateId?: string, slots?: (string | null)[]): Promise<string> {
+  const nextId = updateId ?? crypto.randomUUID(), normalized = normalizePalette({ colors, slots }), title = paletteName(name)
   await mutate(palettes => {
     if (palettes.some(p => p.id !== updateId && p.name.toLowerCase() === title.toLowerCase())) throw new Error(t('已有同名色板，请换个名称。'))
     const index = palettes.findIndex(p => p.id === updateId)
     if (updateId && index < 0) throw new Error(t('此色板已被删除，请另存为新色板。'))
-    const item = { id: nextId, name: title, colors: normalized }
+    const item = { id: nextId, name: title, ...normalized }
     if (index < 0) palettes.push(item); else palettes[index] = item
     return palettes
   })
@@ -74,7 +74,7 @@ export function renameLibraryPalette(id: string, name: string): Promise<void> {
 export function deleteLibraryPalette(id: string): Promise<void> {
   return mutate(palettes => palettes.filter(p => p.id !== id))
 }
-export async function importLibraryPalettes(items: { name: string; colors: string[] }[]): Promise<string[]> {
+export async function importLibraryPalettes(items: (PaletteData & { name: string })[]): Promise<string[]> {
   const ids: string[] = []
   await mutate(palettes => {
     for (const item of items) {
@@ -82,7 +82,7 @@ export async function importLibraryPalettes(items: { name: string; colors: strin
       let name = base, suffix = 2
       while (names.has(name.toLowerCase())) { const ending = ` (${suffix++})`; name = base.slice(0, 80 - ending.length) + ending }
       const id = crypto.randomUUID()
-      palettes.push({ id, name, colors: normalizeColors(item.colors) }); ids.push(id)
+      palettes.push({ id, name, ...normalizePalette(item) }); ids.push(id)
     }
     return palettes
   })
