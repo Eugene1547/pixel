@@ -3,14 +3,14 @@ import { LoaderCircle } from 'lucide-react'
 import { t, errorText } from '../../../shared/i18n'
 import type { RecolorScope } from '../../../core/recolor'
 import type { SmoothingResult } from '../../../core/color-smoothing'
-import type { PixelDocument } from '../../../shared/types'
+import type { PixelDocument, Selection } from '../../../shared/types'
 import { compositeFrame } from '../../../core/pixels'
 import { useEditor } from '../store'
 import { usePaletteLibrary, saveLibraryPalette } from '../palette-library'
 import { processCancelable } from '../services'
 import { Modal, PixelPreview, Toggle } from './common'
 
-interface PreviewResult { source: PixelDocument; key: string; value: SmoothingResult }
+interface PreviewResult { source: PixelDocument; selection: Selection | null; key: string; value: SmoothingResult }
 export function ColorSmoothingDialog({ onClose }: { onClose: () => void }) {
   const s = useEditor(), library = usePaletteLibrary()
   const [scope, setScope] = useState<RecolorScope>('current'), [strength, setStrength] = useState(15)
@@ -23,19 +23,19 @@ export function ColorSmoothingDialog({ onClose }: { onClose: () => void }) {
   const frameKey = (scope === 'all' ? s.doc.frames.map(f => f.id) : scope === 'selected' ? s.selectedFrames : [s.frameId]).join(',')
   const frames = useMemo(() => frameKey ? frameKey.split(',') : [], [frameKey])
   const key = `${strength}:${frameKey}`, frameId = frames.includes(previewFrame) ? previewFrame : frames[0]
-  const current = result?.source === s.doc && result.key === key ? result.value : null
+  const current = result?.source === s.doc && result.selection === s.selection && result.key === key ? result.value : null
   useEffect(() => {
     const task = new AbortController(); controller.current = task
     setError(''); setProgress({ stage: t('正在统计颜色…'), value: 0 })
     // Debounce slider motion; aborting terminates the superseded worker.
     const timer = setTimeout(() => {
-      void processCancelable<SmoothingResult>('smooth', { doc: s.doc, frames, strength }, task.signal,
+      void processCancelable<SmoothingResult>('smooth', { doc: s.doc, frames, strength, selection: s.selection }, task.signal,
         (stage, value) => { if (!task.signal.aborted) setProgress({ stage, value }) })
-        .then(value => { if (!task.signal.aborted) setResult({ source: s.doc, key, value }) })
+        .then(value => { if (!task.signal.aborted) setResult({ source: s.doc, selection: s.selection, key, value }) })
         .catch(e => { if (!task.signal.aborted) setError(errorText(e)) })
     }, 140)
     return () => { clearTimeout(timer); task.abort() }
-  }, [s.doc, key, frames, strength])
+  }, [s.doc, s.selection, key, frames, strength])
   const before = useMemo(() => frameId ? compositeFrame(s.doc, frameId) : new Uint8ClampedArray(s.doc.width * s.doc.height * 4), [s.doc, frameId])
   const after = useMemo(() => current && frameId ? compositeFrame(current.doc, frameId) : null, [current, frameId])
   const sync = (node: HTMLDivElement, other: HTMLDivElement | null) => {
@@ -70,7 +70,7 @@ export function ColorSmoothingDialog({ onClose }: { onClose: () => void }) {
       <label className="field"><span>{t('处理范围')}</span><select aria-label={t('颜色平滑范围')} disabled={saving} value={scope} onChange={e => setScope(e.target.value as RecolorScope)}><option value="current">{t('当前帧 · 所有图层')}</option><option value="selected">{t('选中的帧 · 所有图层')}</option><option value="all">{t('整个文档')}</option></select></label>
       <div className="smoothing-strength"><label htmlFor="smoothing-strength">{t('平滑强度')}</label><input id="smoothing-strength" type="range" min={0} max={100} value={strength} disabled={saving} onChange={e => setStrength(+e.target.value)} /><input aria-label={t('平滑强度数值')} type="number" min={0} max={100} value={strength} disabled={saving} onChange={e => setStrength(Math.max(0, Math.min(100, Math.round(+e.target.value))))} /><span>%</span></div>
     </div>
-    <p className="smoothing-explanation">{t('强度越高，相近颜色合并越多。保留像素位置、轮廓和透明度。')}</p>
+    <p className="smoothing-explanation">{s.selection && `${t('区域')} · ${t('选区')} · `}{t('强度越高，相近颜色合并越多。保留像素位置、轮廓和透明度。')}</p>
     <div className="recolor-toolbar">
       <div className="smoothing-preview-fields">{frames.length > 1 && <label className="inline-field">{t('检查预览帧')}<select aria-label={t('检查预览帧')} value={frameId} onChange={e => setPreviewFrame(e.target.value)}>{s.doc.frames.filter(f => frames.includes(f.id)).map((f) => <option key={f.id} value={f.id}>{t('帧 {0}', [s.doc.frames.indexOf(f) + 1])}</option>)}</select></label>}
         <label className="inline-field">{t('预览缩放')}<select aria-label={t('平滑预览缩放')} value={scale} onChange={e => setScale(+e.target.value)}>{[.25, .5, 1, 2, 4, 8, 16].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>

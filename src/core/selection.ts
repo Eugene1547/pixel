@@ -20,6 +20,25 @@ function bounds(mask: Uint8Array, width: number, height: number): Selection {
 }
 export { bounds as selectionFromMask }
 
+export type SelectionMode = 'replace' | 'add' | 'subtract'
+
+export function combineSelection(base: Selection | null, next: Selection, mode: SelectionMode, width: number, height: number): Selection | null {
+  if (mode === 'replace' || !base) return mode !== 'subtract' && next.width && next.height ? next : null
+  const adding = mode === 'add'
+  const left = Math.max(0, adding ? Math.min(base.x, next.x) : base.x)
+  const top = Math.max(0, adding ? Math.min(base.y, next.y) : base.y)
+  const right = Math.min(width, adding ? Math.max(base.x + base.width, next.x + next.width) : base.x + base.width)
+  const bottom = Math.min(height, adding ? Math.max(base.y + base.height, next.y + next.height) : base.y + base.height)
+  if (right <= left || bottom <= top) return null
+  const stride = right - left, mask = new Uint8Array(stride * (bottom - top))
+  for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+    const wasSelected = selected(base, x, y), isSelected = selected(next, x, y)
+    mask[(y - top) * stride + x - left] = Number(adding ? wasSelected || isSelected : wasSelected && !isSelected)
+  }
+  const result = bounds(mask, stride, bottom - top)
+  return result.width ? { ...result, x: result.x + left, y: result.y + top } : null
+}
+
 /** Compare visible RGBA, so invisible RGB values never split a transparent region. */
 export function colorSelection(pixels: Uint8ClampedArray, width: number, height: number, point: Point, tolerance = 0, contiguous = true): Selection {
   if (!Number.isInteger(point.x) || !Number.isInteger(point.y) || point.x < 0 || point.y < 0 || point.x >= width || point.y >= height ||

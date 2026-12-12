@@ -6,16 +6,21 @@ import { addFrame, addLayer, checkMemory, collectUnused, contentReferences, crea
 import { colorToHex, hexToColor, paletteMapper } from '../../core/color'
 import { remapDocument, type RecolorScope } from '../../core/recolor'
 import { blend, compositeFrame, contains, cropPixels, flipPixels, paintPath, resizePixels, translatePixels } from '../../core/pixels'
-import { colorSelection, flipSelection, moveSelection } from '../../core/selection'
+import { colorSelection, combineSelection, flipSelection, moveSelection, type SelectionMode } from '../../core/selection'
 import { MAX_PEN_ANCHORS, penAnchor, penSelection, penStrokePoints, type PenAnchor } from '../../core/pen-selection'
 import { documentsEqual } from '../../core/document-equality'
 import { applyFloating, createSelectionFloat, flipFloating, resizeFloating, type FloatingSelection } from '../../core/selection-transform'
 
 export type Tool = 'brush' | 'pen-draw' | 'eraser' | 'fill' | 'eyedropper' | 'selection' | 'pen' | 'wand' | 'move' | 'line' | 'rectangle' | 'ellipse' | 'pan'
+
+export function canUseTool(tool: Tool, state: Pick<EditorState, 'floating'>): boolean {
+  return !state.floating || tool === 'move'
+}
 export const editorPreferenceKeys = ['perfect', 'sampleLayer', 'onionBefore', 'onionAfter', 'onionOpacity', 'onionTint'] as const
 export type EditorPreferences = Pick<Preferences, typeof editorPreferenceKeys[number]>
 const defaultEditorPreferences = Object.fromEntries(editorPreferenceKeys.map(key => [key, DEFAULT_PREFERENCES[key]])) as EditorPreferences
 type HistoryEntry = { before: PixelDocument; after: PixelDocument; label: string }
+type WandSelection = { point: Point; base: Selection | null; mode: SelectionMode }
 interface EditorState {
   preferenceDefaults: EditorPreferences
   applyPreferenceDefaults: (value: Partial<EditorPreferences>) => void
@@ -44,11 +49,12 @@ interface EditorState {
   perfect: boolean
   filled: boolean
   selection: Selection | null
+  selectionMode: SelectionMode
   penPath: PenAnchor[]
   wandTolerance: number
   wandContiguous: boolean
   wandSampleLayer: boolean
-  wandSeed: Point | null
+  wandSeed: WandSelection | null
   floating: FloatingSelection | null
   transformAspect: boolean
   zoom: number
@@ -106,7 +112,7 @@ interface EditorState {
   resizeFloating: (rect: { x: number; y: number; width: number; height: number }) => boolean
   paintCommit: (pixels: Uint8ClampedArray) => void
   recolor: (scope: RecolorScope) => void
-  selectColor: (point: Point) => void
+  selectColor: (point: Point, previous?: WandSelection) => void
   appendPenAnchor: (point: Point) => boolean
   finishPenSelection: () => boolean
   finishPenStroke: (closed?: boolean) => boolean
@@ -175,15 +181,16 @@ export const useEditor = create<EditorState>((set, get) => ({
   selectedFrames: [initial.frames[0].id], clipId: null, tool: 'brush', color: '#73bed3', brushSize: 1, perfect: true, filled: false,
   paintOpacity: 1, eraserOpacity: 1, spacePan: false, pointerArea: null,
   referenceId: null, referenceEditing: false, referencePreview: null,
-  selection: null, penPath: [], wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
+  selection: null, selectionMode: 'replace', penPath: [], wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
   floating: null, transformAspect: true, zoom: 12, pan: { x: 0, y: 0 }, grid: true, tiled: false, timeline: false,
   onion: false, onionBefore: 1, onionAfter: 1, onionOpacity: 0.25, onionTint: true, sampleLayer: false,
   moveScope: 'cel', frameScope: 'current', step: 1, wrap: false, playing: false, history: [], future: [], notice: null,
   set: value => {
     const state = get()
-    const resetSeed = (value.frameId && value.frameId !== state.frameId) || (value.layerId && value.layerId !== state.layerId) || 'selection' in value
+    if (value.tool && !canUseTool(value.tool, { floating: value.floating === undefined ? state.floating : value.floating })) return
+    const resetSeed = (value.frameId && value.frameId !== state.frameId) || (value.layerId && value.layerId !== state.layerId) || 'selection' in value || 'selectionMode' in value
     set({ ...(resetSeed ? { wandSeed: null } : {}), ...('tool' in value ? { referenceEditing: false, referencePreview: null, ...(['pen', 'pen-draw'].includes(state.tool) && value.tool !== state.tool ? { penPath: [] } : {}) } : {}), ...(value.referenceEditing === false ? { referencePreview: null } : {}), ...(value.playing === false && state.playing && !value.selectedFrames ? { selectedFrames: [value.frameId ?? state.frameId] } : {}), ...value })
-    if (!resetSeed && state.wandSeed && ('wandTolerance' in value || 'wandContiguous' in value || 'wandSampleLayer' in value)) get().selectColor(state.wandSeed)
+    if (!resetSeed && state.wandSeed && ('wandTolerance' in value || 'wandContiguous' in value || 'wandSampleLayer' in value)) get().selectColor(state.wandSeed.point, state.wandSeed)
   },
   notify: (message, kind = 'info') => set({ notice: { message, kind, time: Date.now() } }),
   transact: (label, change) => {
@@ -457,7 +464,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       const selection = penSelection(state.penPath, state.doc.width, state.doc.height)
       if (!selection.width || !selection.height) throw new Error('路径未覆盖任何像素，请调整锚点。')
-      set({ selection, penPath: [], wandSeed: null, playing: false }); return true
+      set({ selection: combineSelection(state.selection, selection, state.selectionMode, state.doc.width, state.doc.height), penPath: [], wandSeed: null, playing: false }); return true
     } catch (error) { state.notify(errorText(error), 'error'); return false }
   },
   finishPenStroke: (closed = false) => {
@@ -501,16 +508,18 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   recolor: scope => {
     const state = get()
-    state.transact('重映射到调色板', doc => remapDocument(doc, scope === 'all' ? doc.frames.map(f => f.id) : scope === 'selected' ? state.selectedFrames : [state.frameId]))
+    state.transact('重映射到调色板', doc => remapDocument(doc, scope === 'all' ? doc.frames.map(f => f.id) : scope === 'selected' ? state.selectedFrames : [state.frameId], state.selection))
   },
-  selectColor: point => {
+  selectColor: (point, previous) => {
     const state = get()
     if (state.floating) { state.notify(t('请先确认或取消浮动选区。')); return }
     const layer = state.doc.layers.find(l => l.id === state.layerId)!
     if (state.wandSampleLayer && !layer.visible) { state.notify(t('当前图层不可见，请先显示图层。')); return }
     const cid = state.doc.cels[state.frameId]?.[state.layerId]
     const pixels = state.wandSampleLayer ? cid ? state.doc.contents[cid] : new Uint8ClampedArray(state.doc.width * state.doc.height * 4) : compositeFrame(state.doc, state.frameId)
-    set({ selection: colorSelection(pixels, state.doc.width, state.doc.height, point, state.wandTolerance, state.wandContiguous), wandSeed: point })
+    const wandSeed = previous ?? { point, base: state.selection, mode: state.selectionMode }
+    const next = colorSelection(pixels, state.doc.width, state.doc.height, point, state.wandTolerance, state.wandContiguous)
+    set({ selection: combineSelection(wandSeed.base, next, wandSeed.mode, state.doc.width, state.doc.height), wandSeed })
   }
 }))
 export function foregroundHex(doc: PixelDocument, color: string): string {

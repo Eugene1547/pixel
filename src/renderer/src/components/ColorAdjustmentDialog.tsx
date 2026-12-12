@@ -8,16 +8,17 @@ import { useEditor } from '../store'
 import { processCancelable } from '../services'
 import { Modal, PixelPreview } from './common'
 
-const modes = { hsl: '色相／饱和度', brightness: '亮度／对比度', balance: '色彩平衡' } as const
+const modes = { hsl: '色相／饱和度', brightness: '亮度／对比度', balance: '色彩平衡', temperature: '冷暖' } as const
 const parameters = {
   hsl: [['色相', 180], ['饱和度', 100], ['明度', 100]],
   brightness: [['亮度', 100], ['对比度', 100]],
-  balance: [['青色 — 红色', 100], ['洋红 — 绿色', 100], ['黄色 — 蓝色', 100]]
+  balance: [['青色 — 红色', 100], ['洋红 — 绿色', 100], ['黄色 — 蓝色', 100]],
+  temperature: [['色温', 100]]
 } as const
 export function ColorAdjustmentDialog({ onClose }: { onClose: () => void }) {
   const s = useEditor()
   const [mode, setMode] = useState<keyof typeof modes>('hsl'), [settings, setSettings] = useState<ColorAdjustment>(adjustmentDefaults('hsl'))
-  const [frameScope, setFrameScope] = useState('current'), [layerScope, setLayerScope] = useState('current'), [area, setArea] = useState(s.selection ? 'selection' : 'canvas')
+  const [frameScope, setFrameScope] = useState('current'), [layerScope, setLayerScope] = useState('current')
   const [previewFrame, setPreviewFrame] = useState(s.frameId), [error, setError] = useState('')
   const [result, setResult] = useState<{ source: PixelDocument; selection: Selection | null; key: string; value: AdjustmentResult } | null>(null)
   const [progress, setProgress] = useState(0)
@@ -27,8 +28,8 @@ export function ColorAdjustmentDialog({ onClose }: { onClose: () => void }) {
   const frameKey = (frameScope === 'all' ? s.doc.frames.map(f => f.id) : frameScope === 'selected' ? s.selectedFrames : [s.frameId]).join(',')
   const frames = useMemo(() => frameKey ? frameKey.split(',') : [], [frameKey])
   const layers = useMemo(() => layerScope === 'all' ? s.doc.layers.map(l => l.id) : [s.layerId], [layerScope, s.doc.layers, s.layerId])
-  const selection = area === 'selection' ? s.selection : null
-  const key = `${mode}:${settings.values.join(',')}:${frameKey}:${layers.join(',')}:${area}`
+  const selection = s.selection
+  const key = `${mode}:${settings.values.join(',')}:${frameKey}:${layers.join(',')}`
   const current = result?.source === s.doc && result.key === key && result.selection === selection ? result.value : null
   const frameId = frames.includes(previewFrame) ? previewFrame : frames[0]
   useEffect(() => {
@@ -59,9 +60,10 @@ export function ColorAdjustmentDialog({ onClose }: { onClose: () => void }) {
       <label className="field"><span>{t('调整')}</span><select aria-label={t('调整类型')} value={mode} onChange={e => { const next = e.target.value as keyof typeof modes; setMode(next); setSettings(adjustmentDefaults(next)) }}>{Object.entries(modes).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label>
       <label className="field"><span>{t('帧')}</span><select aria-label={t('调整帧范围')} value={frameScope} onChange={e => setFrameScope(e.target.value)}><option value="current">{t('当前帧')}</option><option value="selected">{t('选中的帧')}</option><option value="all">{t('整个文档')}</option></select></label>
       <label className="field"><span>{t('图层')}</span><select aria-label={t('调整图层范围')} value={layerScope} onChange={e => setLayerScope(e.target.value)}><option value="current">{t('当前图层')}</option><option value="all">{t('所有图层')}</option></select></label>
-      <label className="field"><span>{t('区域')}</span><select aria-label={t('调整区域')} value={selection ? 'selection' : 'canvas'} onChange={e => setArea(e.target.value)}><option value="canvas">{t('整个画布')}</option><option value="selection" disabled={!s.selection}>{t('选区')}</option></select></label>
+      <label className="field"><span>{t('区域')}</span><select aria-label={t('调整区域')} disabled value={selection ? 'selection' : 'canvas'}><option value="canvas">{t('整个画布')}</option><option value="selection">{t('选区')}</option></select></label>
     </div>
     <div className="adjustment-sliders">
+      {mode === 'temperature' && <span className="subtle">{t('负值偏冷，正值偏暖。')}</span>}
       {parameters[mode].map(([label, max], i) => <div className="adjustment-slider" key={label}><label htmlFor={`adjustment-${i}`}>{t(label)}</label>
         <input id={`adjustment-${i}`} type="range" min={-max} max={max} step={1} value={settings.values[i]} onChange={e => setSettings({ mode: mode as AdjustmentMode, values: settings.values.map((v, n) => n === i ? +e.target.value : v) })} />
         <input aria-label={t('{0}数值', [t(label)])} type="number" min={-max} max={max} step={1} value={settings.values[i]} onChange={e => setSettings({ mode, values: settings.values.map((v, n) => n === i ? Math.max(-max, Math.min(max, Math.round(+e.target.value))) : v) })} /></div>)}

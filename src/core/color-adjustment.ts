@@ -2,10 +2,11 @@ import type { PixelDocument, Selection } from '../shared/types'
 import { checkMemory, draftDocument, id } from './document'
 import { selected } from './selection'
 
-export type AdjustmentMode = 'hsl' | 'brightness' | 'balance' | 'grayscale' | 'invert'
+const parameterCounts = { hsl: 3, brightness: 2, balance: 3, temperature: 1, grayscale: 0, invert: 0 } as const
+export type AdjustmentMode = keyof typeof parameterCounts
 export interface ColorAdjustment { mode: AdjustmentMode; values: number[] }
 export interface AdjustmentResult { doc: PixelDocument; changedPixels: number }
-export const adjustmentDefaults = (mode: AdjustmentMode): ColorAdjustment => ({ mode, values: ['grayscale', 'invert'].includes(mode) ? [] : Array(mode === 'brightness' ? 2 : 3).fill(0) })
+export const adjustmentDefaults = (mode: AdjustmentMode): ColorAdjustment => ({ mode, values: Array(parameterCounts[mode]).fill(0) })
 const clamp = (value: number) => Math.max(0, Math.min(255, Math.round(value)))
 function adjustRGB(r: number, g: number, b: number, settings: ColorAdjustment): number[] {
   const [a, c, d] = settings.values
@@ -13,6 +14,7 @@ function adjustRGB(r: number, g: number, b: number, settings: ColorAdjustment): 
     case 'invert': return [255 - r, 255 - g, 255 - b]
     case 'grayscale': { const v = clamp(.2126 * r + .7152 * g + .0722 * b); return [v, v, v] }
     case 'balance': return [clamp(r + a * 2.55), clamp(g + c * 2.55), clamp(b + d * 2.55)]
+    case 'temperature': return [clamp(r + a * .6), clamp(g + a * .1), clamp(b - a * .75)]
     case 'brightness': {
       const contrast = c * 2.55, factor = 259 * (contrast + 255) / (255 * (259 - contrast))
       return [r, g, b].map(v => clamp(factor * (v + a * 2.55 - 128) + 128))
@@ -34,7 +36,7 @@ function adjustRGB(r: number, g: number, b: number, settings: ColorAdjustment): 
 /** Change RGB within the requested mask. Alpha, hidden RGB and outside links stay intact. */
 export function adjustColors(source: PixelDocument, frames: string[], layers: string[], selection: Selection | null, settings: ColorAdjustment,
   progress: (stage: string, value: number) => void = () => {}): AdjustmentResult {
-  if (!['hsl', 'brightness', 'balance', 'grayscale', 'invert'].includes(settings.mode) || settings.values.length !== adjustmentDefaults(settings.mode).values.length ||
+  if (!Object.hasOwn(parameterCounts, settings.mode) || settings.values.length !== parameterCounts[settings.mode] ||
     settings.values.some((v, i) => !Number.isFinite(v) || Math.abs(v) > (settings.mode === 'hsl' && i === 0 ? 180 : 100)))
     throw new Error('颜色调整参数无效，请检查数值范围。')
   const frameIds = new Set(frames), layerIds = new Set(layers)

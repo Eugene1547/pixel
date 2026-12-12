@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { addFrame, addLayer, createDocument, editablePixels } from '../../src/core/document'
 import { adjustColors, adjustmentDefaults, type ColorAdjustment } from '../../src/core/color-adjustment'
+import { smoothColors } from '../../src/core/color-smoothing'
+import { remapDocument } from '../../src/core/recolor'
 import { useEditor } from '../../src/renderer/src/store'
 
 function sample(pixels = [255, 0, 0, 128]) {
@@ -21,12 +23,30 @@ describe('color adjustment', () => {
     expect(adjusted(adjustmentDefaults('invert'))).toEqual([0, 255, 255, 128])
     expect(adjusted(adjustmentDefaults('grayscale'))).toEqual([54, 54, 54, 128])
   })
+  it('shifts midtones toward warm or cool colors while preserving alpha', () => {
+    const { doc, frame, layer, content } = sample([128, 128, 128, 75])
+    const temperature = (value: number) => Array.from(adjustColors(doc, [frame], [layer], null, { mode: 'temperature', values: [value] }).doc.contents[content])
+    expect(temperature(0)).toEqual([128, 128, 128, 75])
+    expect(temperature(100)).toEqual([188, 138, 53, 75])
+    expect(temperature(-100)).toEqual([68, 118, 203, 75])
+  })
   it('preserves mask holes, pixels outside the selection and hidden transparent RGB', () => {
     const { doc, frame, layer, content } = sample([20, 40, 60, 128, 70, 80, 90, 255, 3, 4, 5, 0, 100, 110, 120, 255])
     const result = adjustColors(doc, [frame], [layer], { x: 0, y: 0, width: 3, height: 1, mask: new Uint8Array([1, 0, 1]) }, adjustmentDefaults('invert'))
     expect(result.changedPixels).toBe(1)
     expect(Array.from(result.doc.contents[content])).toEqual([235, 215, 195, 128, 70, 80, 90, 255, 3, 4, 5, 0, 100, 110, 120, 255])
     expect(Array.from(doc.contents[content].slice(0, 4))).toEqual([20, 40, 60, 128])
+  })
+  it('keeps mask holes and outside pixels intact when smoothing or remapping', () => {
+    const { doc, frame, layer, content } = sample([100, 100, 100, 255, 105, 105, 105, 255, 105, 105, 105, 128, 105, 105, 105, 255])
+    const selection = { x: 0, y: 0, width: 3, height: 1, mask: new Uint8Array([1, 0, 1]) }
+    const expected = [100, 100, 100, 255, 105, 105, 105, 255, 100, 100, 100, 128, 105, 105, 105, 255]
+    const smoothed = smoothColors(doc, [frame], 100, undefined, selection)
+    expect(smoothed.changedPixels).toBe(1)
+    expect(Array.from(smoothed.doc.contents[content])).toEqual(expected)
+    doc.palette = ['#646464']
+    remapDocument(doc, [frame], selection)
+    expect(Array.from(doc.contents[doc.cels[frame][layer]!])).toEqual(expected)
   })
   it('detaches only changed references in scope, including hidden layers', () => {
     const { doc, frame, layer, content } = sample()

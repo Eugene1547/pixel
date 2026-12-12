@@ -8,7 +8,8 @@ import { extractPalette } from '../../../core/color'
 import { applyPalette, documentPalette, paletteFromSlots, paletteSlots } from '../../../shared/palette-library'
 import type { PixelDocument } from '../../../shared/types'
 import type { RecolorScope } from '../../../core/recolor'
-import { useEditor, foregroundHex, type Tool } from '../store'
+import type { SelectionMode } from '../../../core/selection'
+import { useEditor, foregroundHex, canUseTool, type Tool } from '../store'
 import { processCancelable } from '../services'
 import { IconButton, PixelPreview, Toggle, NumberField, Modal } from './common'
 import { ColorPicker } from './ColorPicker'
@@ -21,19 +22,22 @@ import { PathSelectionIcon } from './tool-icons'
 const tools: { id: Tool; icon: typeof Pencil; name: string; key: string }[] = [
   { id: 'brush', icon: Pencil, name: '画笔', key: 'B' }, { id: 'pen-draw', icon: PenTool, name: '钢笔', key: 'P' }, { id: 'eraser', icon: Eraser, name: '橡皮', key: 'E' },
   { id: 'fill', icon: PaintBucket, name: '填充', key: 'F' }, { id: 'eyedropper', icon: Pipette, name: '吸管', key: 'I' },
-  { id: 'selection', icon: Scan, name: '矩形选区', key: 'M' }, { id: 'pen', icon: PathSelectionIcon, name: '路径选区', key: 'Shift+P' }, { id: 'wand', icon: WandSparkles, name: '魔法选取', key: 'W' }, { id: 'move', icon: Move, name: '移动', key: 'V' },
+  { id: 'selection', icon: Scan, name: '矩形选区', key: 'M' }, { id: 'pen', icon: PathSelectionIcon, name: '路径选区', key: 'Shift+P' }, { id: 'wand', icon: WandSparkles, name: '魔法选取', key: 'W' }, { id: 'move', icon: Move, name: '移动', key: 'K' },
   { id: 'line', icon: Minus, name: '直线', key: 'L' }, { id: 'rectangle', icon: Square, name: '矩形', key: 'R' },
   { id: 'ellipse', icon: Circle, name: '椭圆', key: 'O' }, { id: 'pan', icon: Hand, name: '拖动画布', key: 'H' }
 ]
-export const toolKeys = Object.fromEntries(tools.map(t => [t.key.toLowerCase(), t.id])) as Record<string, Tool>
+export const toolKeys: Record<string, Tool> = { ...Object.fromEntries(tools.map(t => [t.key.toLowerCase(), t.id])), v: 'move' }
 export function ToolRail() {
   const state = useEditor()
-  return <nav className="tool-rail" aria-label={t("绘制工具")}>{tools.map(tool => <div key={tool.id}>{tool.id === 'selection' || tool.id === 'line' || tool.id === 'pan' ? <div className="tool-separator" /> : null}<IconButton icon={tool.icon} label={`${t(tool.name)} · ${tool.key}`} active={(state.spacePan ? 'pan' : state.tool) === tool.id} onClick={() => state.set({ tool: tool.id })} data-testid={`tool-${tool.id}`} /></div>)}</nav>
+  return <nav className="tool-rail" aria-label={t("绘制工具")}>{tools.map(tool => <div key={tool.id}>{tool.id === 'selection' || tool.id === 'line' || tool.id === 'pan' ? <div className="tool-separator" /> : null}<IconButton icon={tool.icon} label={`${t(tool.name)} · ${tool.key}`} active={(state.spacePan ? 'pan' : state.tool) === tool.id} disabled={!canUseTool(tool.id, state)} onClick={() => state.set({ tool: tool.id })} data-testid={`tool-${tool.id}`} /></div>)}</nav>
 }
 export function ToolOptions() {
   const s = useEditor(), erasing = s.tool === 'eraser', opacity = erasing ? s.eraserOpacity : s.paintOpacity
   const setOpacity = (value: number) => s.set({ [erasing ? 'eraserOpacity' : 'paintOpacity']: Math.max(0, Math.min(100, Math.round(value))) / 100 })
   return <div className="tool-options"><span className="tool-name">{t(tools.find(tool => tool.id === s.tool)?.name ?? '')}</span>
+    {['selection', 'pen', 'wand'].includes(s.tool) && <select aria-label={t('选区模式')} value={s.selectionMode} onChange={e => s.set({ selectionMode: e.target.value as SelectionMode })}>
+      <option value="replace">{t('新建选区')}</option><option value="add">{t('添加到选区')}</option><option value="subtract">{t('从选区减去')}</option>
+    </select>}
     {['brush', 'pen-draw', 'eraser', 'line', 'rectangle', 'ellipse'].includes(s.tool) && <>
       <label className="inline-field">{t("大小 ")}<input aria-label={t("画笔大小")} type="number" min={1} max={32} value={s.brushSize} onChange={e => s.set({ brushSize: Math.max(1, Math.min(32, +e.target.value || 1)) })} /> px</label>
       {s.tool === 'brush' && <Toggle checked={s.perfect && s.brushSize === 1} disabled={s.brushSize !== 1} onChange={perfect => s.set({ perfect })}>Pixel-perfect{s.brushSize !== 1 && <span className="perfect-reason"> {t(" · 仅 1px")}</span>}</Toggle>}
@@ -127,9 +131,9 @@ function RecolorDialog({ scope, onClose }: { scope: RecolorScope; onClose: () =>
   useEffect(() => {
     const controller = new AbortController()
     setResult(null); setError('')
-    void processCancelable<PixelDocument>('recolor', { doc: s.doc, frames }, controller.signal).then(setResult).catch(e => { if (!controller.signal.aborted) setError(String(e)) })
+    void processCancelable<PixelDocument>('recolor', { doc: s.doc, frames, selection: s.selection }, controller.signal).then(result => { if (!controller.signal.aborted) setResult(result) }).catch(e => { if (!controller.signal.aborted) setError(String(e)) })
     return () => controller.abort()
-  }, [s.doc, frames])
+  }, [s.doc, s.selection, frames])
   const before = useMemo(() => compositeFrame(s.doc, frameId), [s.doc, frameId])
   const after = useMemo(() => result ? compositeFrame(result, frameId) : null, [result, frameId])
   const contentCenter = useMemo(() => {
@@ -152,7 +156,7 @@ function RecolorDialog({ scope, onClose }: { scope: RecolorScope; onClose: () =>
     if (target.scrollTop !== source.scrollTop) target.scrollTop = source.scrollTop
   }
   return <Modal title={t("调色板重映射预览")} onClose={onClose}>
-    <p>{scope === 'all' ? t("整个文档") : scope === 'selected' ? t("选中的帧") : t("当前帧")} · {frames.length} {t(" 帧 · 所有图层")}</p>
+    <p>{scope === 'all' ? t("整个文档") : scope === 'selected' ? t("选中的帧") : t("当前帧")} · {frames.length} {t(" 帧 · 所有图层")}{s.selection && ` · ${t('选区')}`}</p>
     {frames.length > 1 && <label className="field"><span>{t("检查预览帧")}</span><select value={frameId} onChange={e => setPreviewFrame(e.target.value)}>{s.doc.frames.filter(f => frames.includes(f.id)).map(f => <option key={f.id} value={f.id}>{t("帧 ")}{s.doc.frames.indexOf(f) + 1}</option>)}</select></label>}
     <div className="recolor-toolbar"><label className="inline-field">{t("预览缩放 ")}<select aria-label={t("重映射预览缩放")} value={scale} onChange={e => setScale(+e.target.value)}>{[1, 2, 4, 8, 16].map(value => <option key={value} value={value}>{value}×</option>)}</select></label><span className="subtle">{t("两侧同步滚动")}</span></div>
     <div className="recolor-preview"><div><span>{t("原图")}</span><div className="recolor-viewport checker" ref={beforeView} onScroll={e => syncScroll(e.currentTarget, afterView.current)}><div className="recolor-image"><PixelPreview pixels={before} width={s.doc.width} height={s.doc.height} scale={scale} /></div></div></div><div><span>{t("重映射后")}</span><div className="recolor-viewport checker" ref={afterView} onScroll={e => syncScroll(e.currentTarget, beforeView.current)}>{after ? <div className="recolor-image"><PixelPreview pixels={after} width={s.doc.width} height={s.doc.height} scale={scale} /></div> : <p role="status">{error || t("正在生成预览…")}</p>}</div></div></div>

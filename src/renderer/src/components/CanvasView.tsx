@@ -1,18 +1,18 @@
 import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
-import type { Point, Rect, ReferenceImage } from '../../../shared/types'
+import type { Point, Rect, ReferenceImage, Selection } from '../../../shared/types'
 import { resizeReference, MAX_REFERENCE_SIZE, type ReferenceCorner } from '../../../core/reference'
 import { clipRect, compositeFrame, floodFill, linePoints, paintPath, perfectPath, rectFromPoints, shapePoints, translatePixels } from '../../../core/pixels'
-import { selected } from '../../../core/selection'
+import { combineSelection, selected, type SelectionMode } from '../../../core/selection'
 import { floatingPreview, floatingUnchanged, stretchRect, transformHit, TRANSFORM_HANDLES, type FloatingSelection, type TransformHandle } from '../../../core/selection-transform'
-import { useEditor, currentColor, pickColor, type Tool } from '../store'
+import { useEditor, currentColor, pickColor, canUseTool, type Tool } from '../store'
 import { Maximize, Minus, Plus, Grid2X2, Repeat2 } from 'lucide-react'
 import { IconButton } from './common'
 import { usePreferences } from '../preferences'
 import { eyedropperCursor, fillCursor, penCursor, pathSelectionCursor } from '../tool-cursors'
 import { drawPenPath, usePenSelection } from './usePenSelection'
 
-interface Stroke { tool: Tool; panSource?: 'space' | 'tool' | 'middle'; start: Point; last: Point; points: Point[]; original: Uint8ClampedArray; preview?: Uint8ClampedArray; screen: Point; pan: Point }
+interface Stroke { tool: Tool; panSource?: 'space' | 'tool' | 'middle'; start: Point; last: Point; points: Point[]; original: Uint8ClampedArray; preview?: Uint8ClampedArray; screen: Point; pan: Point; selectionGesture?: { base: Selection | null; mode: SelectionMode } }
 interface ReferenceGesture { id: string; start: Point; rect: Rect; corner?: ReferenceCorner; keepAspect: boolean }
 export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: File[]) => void; onResize: () => void }) {
   const theme = usePreferences(s => s.theme)
@@ -121,7 +121,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       ctx.stroke()
     }
     ctx.strokeStyle = token('--canvas-edge'); ctx.lineWidth = 1; ctx.strokeRect(origin.x - 0.5, origin.y - 0.5, doc.width * zoom + 1, doc.height * zoom + 1)
-    const r = state.floating ?? (state.tool === 'pen' && state.penPath.length ? null : state.selection)
+    const r = state.floating ?? (state.tool === 'pen' && state.penPath.length && state.selectionMode === 'replace' ? null : state.selection)
     if (r) {
       ctx.save(); ctx.beginPath(); ctx.rect(origin.x, origin.y, doc.width * zoom, doc.height * zoom); ctx.clip()
       ctx.strokeStyle = token('--canvas-mark'); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5
@@ -160,7 +160,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       ctx.fillStyle = token('--panel')
       for (const [xx, yy] of [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]) { ctx.fillRect(xx - 4, yy - 4, 8, 8); ctx.strokeRect(xx - 4, yy - 4, 8, 8) }
     }
-  }, [doc, frameId, zoom, pan, size, state.grid, state.tiled, state.onion, state.onionBefore, state.onionAfter, state.onionOpacity, state.onionTint, state.playing, state.floating, state.selection, state.penPath, pen.hover, state.layerId, state.tool, state.brushSize, state.referenceId, state.referenceEditing, state.referencePreview, state.spacePan, cursor, revision, theme, altPressed, panning])
+  }, [doc, frameId, zoom, pan, size, state.grid, state.tiled, state.onion, state.onionBefore, state.onionAfter, state.onionOpacity, state.onionTint, state.playing, state.floating, state.selection, state.selectionMode, state.penPath, pen.hover, state.layerId, state.tool, state.brushSize, state.referenceId, state.referenceEditing, state.referencePreview, state.spacePan, cursor, revision, theme, altPressed, panning])
   const referenceLocation = (event: React.PointerEvent) => {
     const rect = canvas.current!.getBoundingClientRect()
     return { x: (event.clientX - rect.left - origin.x) / zoom, y: (event.clientY - rect.top - origin.y) / zoom }
@@ -196,7 +196,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = location(event), current = useEditor.getState()
-    const tool = event.button === 1 || current.spacePan ? 'pan' : event.altKey && !['pen', 'pen-draw'].includes(current.tool) ? 'eyedropper' : current.tool
+    const tool = event.button === 1 || current.spacePan ? 'pan' : event.altKey && canUseTool('eyedropper', current) && !['pen', 'pen-draw'].includes(current.tool) ? 'eyedropper' : current.tool
     if (tool === 'pan') { setPanning(true); stroke.current = { tool, panSource: event.button === 1 ? 'middle' : current.spacePan ? 'space' : 'tool', start: point, last: point, points: [], original: new Uint8ClampedArray(), screen: { x: event.clientX, y: event.clientY }, pan: current.pan }; return }
     if (current.referenceEditing) {
       const start = referenceLocation(event), hit = referenceHit(start)
@@ -227,15 +227,22 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     const s: Stroke = { tool, start: point, last: point, points: [point], original, screen: { x: event.clientX, y: event.clientY }, pan: current.pan }
     stroke.current = s
     if (tool === 'fill') { current.paintCommit(floodFill(original, doc.width, doc.height, point, { color: currentColor(), size: 1, opacity: current.paintOpacity, selection: current.selection, alphaLock: layer.alphaLock })); stroke.current = null }
-    else if (tool === 'selection') current.set({ selection: { ...point, width: 1, height: 1 } })
+    else if (tool === 'selection') {
+      s.selectionGesture = { base: current.selection, mode: current.selectionMode }
+      updateSelection(s.selectionGesture, s.start, point)
+    }
     else if (['brush', 'eraser', 'line', 'rectangle', 'ellipse'].includes(tool)) drawStroke(s, point)
+  }
+  const updateSelection = ({ base, mode }: NonNullable<Stroke['selectionGesture']>, start: Point, end: Point) => {
+    const next = clipRect(rectFromPoints(start, end), doc.width, doc.height)
+    useEditor.getState().set({ selection: combineSelection(base, next, mode, doc.width, doc.height) })
   }
   const move = (event: React.PointerEvent<HTMLCanvasElement>) => {
     setAltPressed(event.altKey)
     const point = location(event); setCursor(point.x >= 0 && point.y >= 0 && point.x < doc.width && point.y < doc.height ? point : null)
     const currentRef = useEditor.getState()
     if (['pen', 'pen-draw'].includes(currentRef.tool) && !currentRef.spacePan && stroke.current?.tool !== 'pan' && pen.move(referenceLocation(event), event.altKey)) return
-    if (currentRef.tool === 'move' && !currentRef.spacePan && !event.altKey && !currentRef.referenceEditing) {
+    if (currentRef.tool === 'move' && !currentRef.spacePan && !currentRef.referenceEditing) {
       const position = referenceLocation(event), gesture = transformGesture.current, rect = currentRef.floating ?? currentRef.selection
       if (gesture && currentRef.floating) {
         const delta = { x: Math.round(position.x - gesture.start.x), y: Math.round(position.y - gesture.start.y) }
@@ -263,7 +270,10 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     }
     const s = stroke.current; if (!s) return
     const current = useEditor.getState()
-    if (s.tool === 'selection') current.set({ selection: clipRect(rectFromPoints(s.start, point), doc.width, doc.height) })
+    if (s.selectionGesture) {
+      if (s.last.x !== point.x || s.last.y !== point.y) updateSelection(s.selectionGesture, s.start, point)
+      s.last = point
+    }
     else if (s.tool === 'move') {
       if (current.floating) { current.nudge(point.x - s.last.x, point.y - s.last.y); s.last = point }
       else { s.last = point; s.preview = translatePixels(s.original, doc.width, doc.height, point.x - s.start.x, point.y - s.start.y, current.wrap); setRevision(r => r + 1) }
@@ -295,7 +305,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     <div className="canvas-caption"><button className="canvas-size-button" aria-label={t('画布尺寸')} data-tooltip={t('调整画布尺寸')} onClick={onResize}>{doc.width} × {doc.height} px</button><span>{t("透明画布")}</span>
       <span className="canvas-auxiliary-actions"><button aria-pressed={state.auxiliary === 'reference'} onClick={() => state.set({ auxiliary: state.auxiliary === 'reference' ? null : 'reference' })}>{t('参考')}</button><button aria-pressed={state.auxiliary === 'preview'} onClick={() => state.set({ auxiliary: state.auxiliary === 'preview' ? null : 'preview' })}>{t('预览')}</button></span>
     </div>
-      <canvas ref={canvas} tabIndex={0} aria-label={t("像素画布")} data-testid="editor-canvas" style={{ width: size.width, height: size.height, cursor: panning ? 'grabbing' : state.spacePan ? 'grab' : state.referenceEditing ? referenceCursor : state.tool === 'pen' ? pathSelectionCursor : state.tool === 'pen-draw' ? penCursor : altPressed || state.tool === 'eyedropper' ? eyedropperCursor : state.tool === 'fill' ? fillCursor : state.tool === 'pan' ? 'grab' : state.tool === 'move' ? transformCursor : 'crosshair' }} onPointerEnter={e => setAltPressed(e.altKey)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { pen.cancel(); stroke.current = null; setPanning(false); referenceGesture.current = null; if (transformGesture.current) state.set({ floating: transformGesture.current.before }); transformGesture.current = null; state.set({ referencePreview: null }); setRevision(r => r + 1) }} onPointerLeave={() => { pen.leave(); setCursor(null) }} onContextMenu={e => e.preventDefault()} onWheel={e => {
+      <canvas ref={canvas} tabIndex={0} aria-label={t("像素画布")} data-testid="editor-canvas" style={{ width: size.width, height: size.height, cursor: panning ? 'grabbing' : state.spacePan ? 'grab' : state.referenceEditing ? referenceCursor : state.tool === 'pen' ? pathSelectionCursor : state.tool === 'pen-draw' ? penCursor : (altPressed && canUseTool('eyedropper', state)) || state.tool === 'eyedropper' ? eyedropperCursor : state.tool === 'fill' ? fillCursor : state.tool === 'pan' ? 'grab' : state.tool === 'move' ? transformCursor : 'crosshair' }} onPointerEnter={e => setAltPressed(e.altKey)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { pen.cancel(); if (stroke.current?.selectionGesture) state.set({ selection: stroke.current.selectionGesture.base }); stroke.current = null; setPanning(false); referenceGesture.current = null; if (transformGesture.current) state.set({ floating: transformGesture.current.before }); transformGesture.current = null; state.set({ referencePreview: null }); setRevision(r => r + 1) }} onPointerLeave={() => { pen.leave(); setCursor(null) }} onContextMenu={e => e.preventDefault()} onWheel={e => {
       if (e.ctrlKey || e.metaKey) {
         const next = Math.max(0.25, Math.min(64, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)))
         state.set({ zoom: next })

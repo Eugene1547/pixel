@@ -154,10 +154,10 @@ export default function App() {
         case 'sheet': await importImage(true); break
         case 'sequence': await importSequence(); break
         case 'pivot': setModal('pivot'); break
-        case 'smoothing': current.set({ playing: false }); setModal('smoothing'); break
+        case 'smoothing':
         case 'adjust':
           if (current.floating) throw new Error(t('请先确认或取消浮动选区。'))
-          current.set({ playing: false }); setModal('adjust'); break
+          current.set({ playing: false }); setModal(action); break
         case 'grayscale':
         case 'invert': {
           if (current.floating) throw new Error(t('请先确认或取消浮动选区。'))
@@ -361,7 +361,7 @@ export default function App() {
     {modal === 'export' && <ExportDialog onClose={close} onBusy={setTask} />}
     {modal === 'help' && <Modal title={t("快捷键与 Godot 使用")} onClose={close} focusStart>
       <div className="animation-guide"><h3>{t('如何绘制多帧')}</h3><p>{t('1. 展开底部「动画时间轴」，在第 1 帧画好素材。')}</p><p>{t('2. 点击「复制帧」。新帧自动选中，修改它不会影响前一帧。')}</p><p>{t('3. 开启「洋葱皮」，参考前一帧；重复复制并改动，形成动作。')}</p><p>{t('4. 先用 100 ms（10 FPS），点击播放，或在时间轴按空格预览。')}</p><p className="subtle">{t('空白帧从零开始；链接复制共享像素，修改会同步到链接帧。')}</p></div>
-      <div className="help-keys">{[[t("画笔 / 橡皮 / 填充"), 'B / E / F'], [t("选区 / 移动 / 吸管"), 'M / V / I'], [t('魔法选取'), 'W'], [t("直线 / 矩形 / 椭圆"), 'L / R / O'], [t("拖动画布"), t("画布：按住空格拖动 / H / 中键")], [t("缩放 / 适应画布"), t("⌘ + 滚轮 / 0")], [t("位移 1px / 2px"), t("方向键 / Shift + 方向键")], [t("播放 / 暂停"), t('时间轴：空格')], [t('撤销 / 重做'), '⌘Z / ⌘⇧Z'], [t("确认 / 取消浮动选区"), 'Enter / Esc'], [t("上一帧 / 下一帧"), ', / .'], [t("保存 / 快速导出"), '⌘S / ⌘⇧E']].map(([label, key]) => <div key={label}><span>{label}</span><kbd>{shortcutHint(key)}</kbd></div>)}</div>
+      <div className="help-keys">{[[t("画笔 / 橡皮 / 填充"), 'B / E / F'], [t("选区 / 移动 / 吸管"), 'M / K / I'], [t('魔法选取'), 'W'], [t("直线 / 矩形 / 椭圆"), 'L / R / O'], [t("拖动画布"), t("画布：按住空格拖动 / H / 中键")], [t("缩放 / 适应画布"), t("⌘ + 滚轮 / 0")], [t("位移 1px / 2px"), t("方向键 / Shift + 方向键")], [t("播放 / 暂停"), t('时间轴：空格')], [t('撤销 / 重做'), '⌘Z / ⌘⇧Z'], [t("确认 / 取消浮动选区"), 'Enter / Esc'], [t("上一帧 / 下一帧"), ', / .'], [t("保存 / 快速导出"), '⌘S / ⌘⇧E']].map(([label, key]) => <div key={label}><span>{label}</span><kbd>{shortcutHint(key)}</kbd></div>)}</div>
       <p>{t('钢笔：P 后单击添锚点，拖动拉出曲线；Enter 描边，点回起点闭合描边，Backspace 撤回锚点，Esc 取消路径。')}</p>
       <p>{t('路径选区：Shift+P，单击添锚点，拖动调整曲线；点回起点或 Enter 建立选区。')}</p>
       <div className="help-keys"><div><span>{t('偏好设置')}</span><kbd>{shortcutHint('⌘,')}</kbd></div></div>

@@ -19,8 +19,8 @@ self.onmessage = (event: MessageEvent) => {
       action === 'sequence-decode' ? decodeSequence(args.files, (stage, progress) => self.postMessage({ id, stage, progress })) :
       action === 'sequence' ? importSequence(args.sources, args.settings) :
       action === 'godot' ? importGodot(args.bundle) :
-      action === 'recolor' ? (() => { remapDocument(args.doc, args.frames); return args.doc })() :
-      action === 'smooth' ? smoothColors(args.doc, args.frames, args.strength, (stage, progress) => self.postMessage({ id, stage, progress })) :
+      action === 'recolor' ? (() => { remapDocument(args.doc, args.frames, args.selection); return args.doc })() :
+      action === 'smooth' ? smoothColors(args.doc, args.frames, args.strength, (stage, progress) => self.postMessage({ id, stage, progress }), args.selection) :
       action === 'adjust' ? adjustColors(args.doc, args.frames, args.layers, args.selection, args.settings, (stage, progress) => self.postMessage({ id, stage, progress })) :
       buildExport(args.doc, args.settings, args.context, (stage, progress) => self.postMessage({ id, stage, progress }))
     self.postMessage({ id, result })

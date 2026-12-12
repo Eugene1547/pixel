@@ -1,6 +1,7 @@
-import type { PixelDocument } from '../shared/types'
+import type { PixelDocument, Selection } from '../shared/types'
 import { checkMemory, collectUnused, draftDocument, id } from './document'
 import { oklab } from './color'
+import { selected } from './selection'
 
 export interface SmoothingResult {
   doc: PixelDocument
@@ -14,7 +15,7 @@ const hex = (rgb: number) => `#${rgb.toString(16).padStart(6, '0')}`
 
 /** Merge RGB shades, keeping original representatives, geometry and every alpha byte. */
 export function smoothColors(source: PixelDocument, frameIds: string[], strength: number,
-  progress: (stage: string, value: number) => void = () => {}): SmoothingResult {
+  progress: (stage: string, value: number) => void = () => {}, selection: Selection | null = null): SmoothingResult {
   if (!Number.isInteger(strength) || strength < 0 || strength > 100) throw new Error('平滑强度需为 0–100 的整数。')
   const frames = new Set(frameIds), valid = new Set(source.frames.map(f => f.id))
   if (!frames.size || [...frames].some(f => !valid.has(f))) throw new Error('请选择有效的处理帧。')
@@ -32,7 +33,7 @@ export function smoothColors(source: PixelDocument, frameIds: string[], strength
   for (const [content, references] of contents) {
     const pixels = source.contents[content]
     for (let i = 0; i < pixels.length; i += 4) {
-      if (!pixels[i + 3]) continue
+      if (!pixels[i + 3] || (selection && !selected(selection, (i / 4) % source.width, Math.floor(i / 4 / source.width)))) continue
       const key = rgbKey(pixels, i)
       histogram.set(key, (histogram.get(key) ?? 0) + pixels[i + 3] * references)
       if (histogram.size > 1_048_576) throw new Error('处理范围的颜色超过 1048576 种，请减少处理帧。')
@@ -74,9 +75,9 @@ export function smoothColors(source: PixelDocument, frameIds: string[], strength
     const pixels = source.contents[content]
     let output: Uint8ClampedArray | undefined
     for (let i = 0; i < pixels.length; i += 4) {
-      if (!pixels[i + 3]) continue
-      const rgb = rgbKey(pixels, i), mapped = mapping.get(rgb)!
-      if (mapped === rgb) continue
+      if (!pixels[i + 3] || (selection && !selected(selection, (i / 4) % source.width, Math.floor(i / 4 / source.width)))) continue
+      const rgb = rgbKey(pixels, i), mapped = mapping.get(rgb)
+      if (mapped === undefined || mapped === rgb) continue
       output ??= pixels.slice()
       output[i] = mapped >> 16; output[i + 1] = (mapped >> 8) & 255; output[i + 2] = mapped & 255
       changedPixels += references
