@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Eye, EyeOff, Lock, LockOpen, Plus } from 'lucide-react'
+import { Eye, EyeOff, Lock, LockOpen, Plus, SlidersHorizontal, CornerDownRight } from 'lucide-react'
 import { t } from '../../../shared/i18n'
 import { useEditor } from '../store'
-import { IconButton } from './common'
+import { canMergeLayers } from '../../../core/adjustment-layer'
+import { rasterizeAdjustment } from '../../../core/pixels'
+import { IconButton, Modal, PixelPreview } from './common'
 
 export function LayerPanel({ compact = false }: { compact?: boolean }) {
   const s = useEditor(), [menu, setMenu] = useState<{ id: string; x: number; y: number; keyboard: boolean } | null>(null)
   const [rename, setRename] = useState<{ id: string; name: string } | null>(null), [dragging, setDragging] = useState<string | null>(null)
   const [drop, setDrop] = useState<{ id: string; edge: 'above' | 'below' } | null>(null)
+  const [bake, setBake] = useState<string | null>(null)
   const menuNode = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null)
   const rows = useRef(new Map<string, HTMLDivElement>()), cancelled = useRef(false)
   const change = (id: string, field: 'visible' | 'locked' | 'alphaLock' | 'name', value: unknown) => s.transact(t("修改图层"), doc => {
@@ -21,7 +24,7 @@ export function LayerPanel({ compact = false }: { compact?: boolean }) {
   }
   const openMenu = (id: string, x: number, y: number, keyboard = false) => {
     if (!keyboard && document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    if (select(id)) setMenu({ id, x: Math.max(4, Math.min(x, window.innerWidth - 192)), y: Math.max(4, Math.min(y, window.innerHeight - 228)), keyboard })
+    if (select(id)) setMenu({ id, x: Math.max(4, Math.min(x, window.innerWidth - 192)), y: Math.max(4, Math.min(y, window.innerHeight - 270)), keyboard })
   }
   const closeMenu = () => {
     if (menu?.keyboard) rows.current.get(menu.id)?.focus({ preventScroll: true })
@@ -53,7 +56,10 @@ export function LayerPanel({ compact = false }: { compact?: boolean }) {
     cancelled.current = false; setRename(null)
   }
   const index = s.doc.layers.findIndex(layer => layer.id === menu?.id), layer = s.doc.layers[index]
-  const canMerge = (offset: number) => !!layer && !layer.locked && !!s.doc.layers[index + offset] && !s.doc.layers[index + offset].locked
+  const canMerge = (offset: number) => canMergeLayers(layer, s.doc.layers[index + offset])
+  useEffect(() => {
+    rows.current.get(s.layerId)?.scrollIntoView({ block: 'nearest' })
+  }, [s.layerId])
   const action = (fn: () => void) => { closeMenu(); fn() }
   return <div className={`layer-panel ${compact ? 'compact' : ''}`}>
     <div className="layer-actions"><h2>{t("图层 ")}<span className="panel-count">{s.doc.layers.length}</span></h2><span className="spacer" /><IconButton icon={Plus} label={t("新建图层")} onClick={s.makeLayer} disabled={!!s.floating} /></div>
@@ -81,12 +87,17 @@ export function LayerPanel({ compact = false }: { compact?: boolean }) {
         setDragging(null); setDrop(null)
       }} onDragEnd={() => { setDragging(null); setDrop(null) }}>
       <IconButton icon={layer.visible ? Eye : EyeOff} label={`${layer.visible ? t("隐藏") : t("显示")} ${layer.name}`} onClick={event => { event.stopPropagation(); change(layer.id, 'visible', !layer.visible) }} />
+      {layer.adjustment && <>{layer.adjustment.clipped && <CornerDownRight size={12} />}<SlidersHorizontal size={14} /></>}
       {rename?.id === layer.id ? <input ref={input} aria-label={t("图层名称 {0}", [layer.name])} value={rename.name} maxLength={80} onClick={event => event.stopPropagation()} onChange={event => setRename({ ...rename, name: event.target.value })} onBlur={commitRename} onKeyDown={event => {
         if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelled.current = true; event.currentTarget.blur() }
       }} /> : <span className="layer-name">{layer.name}</span>}
-      <IconButton icon={layer.locked ? Lock : LockOpen} label={`${layer.locked ? t("解锁") : t("锁定")} ${layer.name}`} active={layer.locked} onClick={event => { event.stopPropagation(); change(layer.id, 'locked', !layer.locked) }} />
-      <button data-tooltip={t("锁定透明像素")} aria-label={t("Alpha 锁定 {0}", [layer.name])} aria-pressed={layer.alphaLock} className={`alpha-lock ${layer.alphaLock ? 'active' : ''}`} onClick={event => { event.stopPropagation(); change(layer.id, 'alphaLock', !layer.alphaLock) }}>α</button>
+      {layer.adjustment ? layer.adjustment.maskId && <button className="mask-thumb" aria-label={t('绘制蒙版') + ' · ' + layer.name} aria-pressed={s.maskTarget === layer.id && s.layerId === layer.id}
+        disabled={layer.locked || !!s.floating} onClick={event => { event.stopPropagation(); s.set({ layerId: layer.id, maskTarget: layer.id, tool: 'brush', referenceEditing: false }) }}>
+        <PixelPreview pixels={s.doc.contents[layer.adjustment.maskId]} width={s.doc.width} height={s.doc.height} />
+        {layer.adjustment.maskDisabled && <span>×</span>}
+      </button> : <button data-tooltip={t("锁定透明像素")} aria-label={t("Alpha 锁定 {0}", [layer.name])} aria-pressed={layer.alphaLock} className={`alpha-lock ${layer.alphaLock ? 'active' : ''}`} onClick={event => { event.stopPropagation(); change(layer.id, 'alphaLock', !layer.alphaLock) }}>α</button>}
+      <IconButton className="layer-lock" icon={layer.locked ? Lock : LockOpen} label={`${layer.locked ? t("解锁") : t("锁定")} ${layer.name}`} active={layer.locked} onClick={event => { event.stopPropagation(); change(layer.id, 'locked', !layer.locked) }} />
     </div>)}</div>
     {menu && layer && createPortal(<div ref={menuNode} className="layer-context-menu" role="menu" aria-label={t('图层操作')} style={{ left: menu.x, top: menu.y }} onPointerDown={event => { if (!menu.keyboard) event.preventDefault() }}
       onKeyDown={event => {
@@ -103,8 +114,18 @@ export function LayerPanel({ compact = false }: { compact?: boolean }) {
       <button role="menuitem" tabIndex={-1} disabled={index === 0} onClick={() => action(() => s.moveLayer('down'))}>{t('下移图层')}</button>
       <button role="menuitem" tabIndex={-1} disabled={!canMerge(1)} onClick={() => action(() => s.mergeLayer('up'))}>{t('向上合并图层')}</button>
       <button role="menuitem" tabIndex={-1} disabled={!canMerge(-1)} onClick={() => action(() => s.mergeLayer('down'))}>{t('向下合并图层')}</button>
+      {layer.adjustment && <button role="menuitem" tabIndex={-1} disabled={layer.locked || !layer.visible || index === 0} onClick={() => action(() => setBake(layer.id))}>{t('栅格化调整…')}</button>}
       <div className="context-separator" />
-      <button role="menuitem" tabIndex={-1} disabled={s.doc.layers.length < 2} onClick={() => action(s.removeLayer)}>{t('删除图层')}</button>
+      <button role="menuitem" tabIndex={-1} disabled={layer.locked || !s.doc.layers.some(item => item.id !== layer.id && !item.adjustment)} onClick={() => action(s.removeLayer)}>{t('删除图层')}</button>
     </div>, document.body)}
+    {bake && bake === s.layerId && <Modal title={t('栅格化调整')} onClose={() => setBake(null)}>
+      <p>{t(s.doc.layers.find(item => item.id === bake)?.adjustment?.clipped ?
+        '将此调整及下方连续剪贴调整合并到对应像素层。可撤销。' : '将此调整和下方所有图层合并为一个像素层。可撤销。')}</p>
+      <div className="modal-footer"><button onClick={() => setBake(null)}>{t('取消')}</button>
+        <button className="primary" onClick={() => {
+          setBake(null)
+          if (s.transact(t('栅格化调整'), doc => rasterizeAdjustment(doc, bake))) s.set({ maskTarget: null })
+        }}>{t('栅格化调整')}</button></div>
+    </Modal>}
   </div>
 }

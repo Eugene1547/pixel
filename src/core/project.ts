@@ -1,3 +1,4 @@
+import { validateAdjustments } from './adjustment-layer'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { checkMemory, MAX_PIXELS_BYTES, validateSize } from './document'
 import { decodePNG, encodePNG } from './png'
@@ -7,6 +8,7 @@ import { MAX_REFERENCE_FILE_BYTES, validateReferences } from './reference'
 import { documentPalette, normalizePalette } from '../shared/palette-library'
 
 export function serializeProject(doc: PixelDocument): Uint8Array {
+  validateAdjustments(doc)
   normalizePalette(documentPalette(doc))
   validateReferences(doc.references)
   if (doc.pivot !== undefined) validatePivot(doc.pivot)
@@ -17,7 +19,7 @@ export function serializeProject(doc: PixelDocument): Uint8Array {
   }
   const { contents, references, ...manifest } = doc
   const files: Record<string, Uint8Array> = {
-    'manifest.json': strToU8(JSON.stringify({ ...manifest, ...(references ? { references: references.map(({ bytes: _bytes, ...ref }) => ref) } : {}), contentIds: Object.keys(contents) }))
+    'manifest.json': strToU8(JSON.stringify({ ...manifest, version: doc.layers.some(layer => layer.adjustment) ? 2 : 1, ...(references ? { references: references.map(({ bytes: _bytes, ...ref }) => ref) } : {}), contentIds: Object.keys(contents) }))
   }
   for (const [contentId, pixels] of Object.entries(contents)) files[`contents/${contentId}.png`] = encodePNG(pixels, doc.width, doc.height)
   for (const ref of references ?? []) files[`references/${ref.id}.image`] = ref.bytes
@@ -34,7 +36,7 @@ export function deserializeProject(bytes: Uint8Array): PixelDocument {
   } })
   if (!files['manifest.json']) throw new Error('项目缺少 manifest.json。')
   const raw = JSON.parse(strFromU8(files['manifest.json']))
-  if (raw.version !== 1) throw new Error('项目格式版本不受支持。')
+  if (raw.version !== 1 && raw.version !== 2) throw new Error('项目格式版本不受支持。')
   validateSize(raw.width, raw.height)
   if (raw.pivot !== undefined) validatePivot(raw.pivot)
   if (typeof raw.name !== 'string' || typeof raw.id !== 'string')
@@ -90,7 +92,8 @@ export function deserializeProject(bytes: Uint8Array): PixelDocument {
     return { ...ref, bytes: files[`references/${ref.id}.image`] }
   })
   validateReferences(references)
-  const doc: PixelDocument = { ...metadata, contents, ...(references ? { references } : {}) }
+  const doc: PixelDocument = { ...metadata, version: 1, contents, ...(references ? { references } : {}) }
+  validateAdjustments(doc)
   checkMemory(doc)
   return doc
 }

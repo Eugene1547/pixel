@@ -1,3 +1,4 @@
+import { canMergeLayers } from '../../core/adjustment-layer'
 import { create } from 'zustand'
 import { t, errorText, DEFAULT_PREFERENCES, type Preferences } from '../../shared/i18n'
 import type { Color, ImageSource, PixelDocument, Point, Selection, ReferenceImage } from '../../shared/types'
@@ -19,7 +20,7 @@ export function canUseTool(tool: Tool, state: Pick<EditorState, 'floating'>): bo
 export const editorPreferenceKeys = ['perfect', 'sampleLayer', 'onionBefore', 'onionAfter', 'onionOpacity', 'onionTint'] as const
 export type EditorPreferences = Pick<Preferences, typeof editorPreferenceKeys[number]>
 const defaultEditorPreferences = Object.fromEntries(editorPreferenceKeys.map(key => [key, DEFAULT_PREFERENCES[key]])) as EditorPreferences
-type HistoryEntry = { before: PixelDocument; after: PixelDocument; label: string }
+type HistoryEntry = { group?: symbol; before: PixelDocument; after: PixelDocument; label: string }
 type WandSelection = { point: Point; base: Selection | null; mode: SelectionMode }
 interface EditorState {
   preferenceDefaults: EditorPreferences
@@ -41,6 +42,8 @@ interface EditorState {
   referenceEditing: boolean
   referencePreview: { id: string; patch: Partial<Pick<ReferenceImage, 'x' | 'y' | 'width' | 'height' | 'opacity'>> } | null
   color: string
+  maskTarget: string | null
+  maskTone: number
   brushSize: number
   paintOpacity: number
   eraserOpacity: number
@@ -77,7 +80,7 @@ interface EditorState {
   future: HistoryEntry[]
   notice: { message: string; kind: 'success' | 'error' | 'info'; time: number } | null
   set: (value: Partial<EditorState>) => void
-  transact: (label: string, change: (doc: PixelDocument) => void) => boolean
+  transact: (label: string, change: (doc: PixelDocument) => void, group?: symbol) => boolean
   load: (doc: PixelDocument, path?: string | null, saved?: boolean) => void
   initialize: (doc: PixelDocument) => void
   activateSession: (sessionId: string) => void
@@ -145,7 +148,7 @@ function newSession(doc: PixelDocument, path: string | null = null, saved = true
 }
 function activate(session: DocumentSession) {
   const { sessionId, ...values } = session
-  return { ...values, activeSessionId: sessionId, playing: false, spacePan: false, pointerArea: null }
+  return { ...values, activeSessionId: sessionId, maskTarget: null, playing: false, spacePan: false, pointerArea: null }
 }
 const initial = createDocument()
 const initialSession = newSession(initial)
@@ -162,9 +165,9 @@ function targetFrames(state: EditorState): string[] {
     state.doc.clips.find(c => c.id === state.clipId)?.frameIds ?? [state.frameId] : [state.frameId]
 }
 function transform(state: EditorState, label: string, fn: (pixels: Uint8ClampedArray) => Uint8ClampedArray): boolean {
-  const frameIds = targetFrames(state), layerIds = state.moveScope === 'frame' ? state.doc.layers.map(l => l.id) : [state.layerId]
+  const frameIds = targetFrames(state), layerIds = state.moveScope === 'frame' ? state.doc.layers.filter(l => !l.adjustment).map(l => l.id) : [state.layerId]
   return state.transact(label, doc => {
-    if (doc.layers.some(l => layerIds.includes(l.id) && l.locked)) throw new Error('移动范围包含锁定图层，请先解锁。')
+    if (doc.layers.some(l => !l.adjustment && layerIds.includes(l.id) && l.locked)) throw new Error('移动范围包含锁定图层，请先解锁。')
     detachPartialLinks(doc, frameIds, layerIds)
     const changed = new Set<string>()
     for (const frameId of frameIds) for (const layerId of layerIds) {
@@ -174,6 +177,7 @@ function transform(state: EditorState, label: string, fn: (pixels: Uint8ClampedA
   })
 }
 export const useEditor = create<EditorState>((set, get) => ({
+  maskTarget: null, maskTone: 255,
   preferenceDefaults: { ...defaultEditorPreferences },
   applyPreferenceDefaults: value => set({ preferenceDefaults: { ...get().preferenceDefaults, ...value }, ...value }),
   sessions: [initialSession], activeSessionId: initialSession.sessionId, viewReady: false, auxiliary: null, previewScale: 1,
@@ -189,11 +193,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     const state = get()
     if (value.tool && !canUseTool(value.tool, { floating: value.floating === undefined ? state.floating : value.floating })) return
     const resetSeed = (value.frameId && value.frameId !== state.frameId) || (value.layerId && value.layerId !== state.layerId) || 'selection' in value || 'selectionMode' in value
-    set({ ...(resetSeed ? { wandSeed: null } : {}), ...('tool' in value ? { referenceEditing: false, referencePreview: null, ...(['pen', 'pen-draw'].includes(state.tool) && value.tool !== state.tool ? { penPath: [] } : {}) } : {}), ...(value.referenceEditing === false ? { referencePreview: null } : {}), ...(value.playing === false && state.playing && !value.selectedFrames ? { selectedFrames: [value.frameId ?? state.frameId] } : {}), ...value })
+    set({ ...('layerId' in value ? { maskTarget: null } : {}), ...(resetSeed ? { wandSeed: null } : {}), ...('tool' in value ? { referenceEditing: false, referencePreview: null, ...(['pen', 'pen-draw'].includes(state.tool) && value.tool !== state.tool ? { penPath: [] } : {}) } : {}), ...(value.referenceEditing === false ? { referencePreview: null } : {}), ...(value.playing === false && state.playing && !value.selectedFrames ? { selectedFrames: [value.frameId ?? state.frameId] } : {}), ...value })
     if (!resetSeed && state.wandSeed && ('wandTolerance' in value || 'wandContiguous' in value || 'wandSampleLayer' in value)) get().selectColor(state.wandSeed.point, state.wandSeed)
   },
   notify: (message, kind = 'info') => set({ notice: { message, kind, time: Date.now() } }),
-  transact: (label, change) => {
+  transact: (label, change, group) => {
     try {
       if (get().floating && label !== '确认浮动内容') throw new Error('请先确认或取消浮动选区。')
       const before = get().doc, after = draftDocument(before)
@@ -206,7 +210,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       collectUnused(after); checkMemory(after)
       if (documentsEqual(before, after)) return true
-      const history = [...get().history, { before, after, label }]
+      const history = [...get().history]
+      const last = history.at(-1)
+      const start = group && last?.group === group && last.after === before ? history.pop()!.before : before
+      if (!documentsEqual(start, after)) history.push({ before: start, after, label, group })
       while (history.length > 100 || (history.length > 1 && historyMemory(history) > 128 * 1024 * 1024)) history.shift()
       set({ doc: after, history, future: [], wandSeed: null })
       return true
@@ -240,7 +247,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (get().penPath.length) { get().removePenAnchor(); return }
     const state = get(), entry = state.history[state.history.length - 1]
     if (!entry) return
-    set({ doc: entry.before, history: state.history.slice(0, -1), future: [entry, ...state.future], playing: false, floating: null, selection: null, penPath: [], wandSeed: null, referencePreview: null,
+    set({ maskTarget: null, doc: entry.before, history: state.history.slice(0, -1), future: [entry, ...state.future], playing: false, floating: null, selection: null, penPath: [], wandSeed: null, referencePreview: null,
       referenceEditing: state.referenceEditing && !!entry.before.references?.some(ref => ref.visible),
       referenceId: entry.before.references?.some(ref => ref.id === state.referenceId) ? state.referenceId : entry.before.references?.[0]?.id ?? null,
       frameId: entry.before.frames.some(f => f.id === state.frameId) ? state.frameId : entry.before.frames[0].id,
@@ -250,7 +257,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   redo: () => {
     const state = get(), entry = state.future[0]
     if (!entry) return
-    set({ doc: entry.after, future: state.future.slice(1), history: [...state.history, entry], playing: false, floating: null, selection: null, penPath: [], wandSeed: null, referencePreview: null,
+    set({ maskTarget: null, doc: entry.after, future: state.future.slice(1), history: [...state.history, entry], playing: false, floating: null, selection: null, penPath: [], wandSeed: null, referencePreview: null,
       referenceEditing: state.referenceEditing && !!entry.after.references?.some(ref => ref.visible),
       referenceId: entry.after.references?.some(ref => ref.id === state.referenceId) ? state.referenceId : entry.after.references?.[0]?.id ?? null,
       frameId: entry.after.frames.some(f => f.id === state.frameId) ? state.frameId : entry.after.frames[0].id,
@@ -287,7 +294,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   removeLayer: () => {
     const state = get()
     if (state.transact('删除图层', doc => {
-      if (doc.layers.length < 2) throw new Error('至少保留一个图层。')
+      if (doc.layers.find(layer => layer.id === state.layerId)?.locked) throw new Error('当前图层已锁定，请先解锁。')
+      if (!doc.layers.some(layer => layer.id !== state.layerId && !layer.adjustment)) throw new Error('至少保留一个像素图层。')
       doc.layers = doc.layers.filter(l => l.id !== state.layerId)
       for (const row of Object.values(doc.cels)) delete row[state.layerId]
     })) set({ layerId: get().doc.layers[get().doc.layers.length - 1].id })
@@ -297,6 +305,17 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (state.transact('复制图层', doc => {
       const source = doc.layers.find(l => l.id === state.layerId)!
       layerId = addLayer(doc, t('{0} 副本', [source.name]))
+      if (source.adjustment) {
+        const copy = doc.layers.pop()!
+        copy.adjustment = structuredClone(source.adjustment)
+        const mask = source.adjustment.maskId
+        if (mask) {
+          copy.adjustment.maskId = id()
+          doc.contents[copy.adjustment.maskId] = doc.contents[mask].slice()
+        }
+        doc.layers.splice(doc.layers.indexOf(source) + 1, 0, copy)
+        return
+      }
       const copies = new Map<string, string>()
       for (const frame of doc.frames) {
         const original = doc.cels[frame.id][source.id]
@@ -318,6 +337,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const upper = doc.layers[Math.max(index, other)], lower = doc.layers[Math.min(index, other)]
       const destination = doc.layers[other], removed = doc.layers[index]; destinationId = destination.id
       if (upper.locked || lower.locked) throw new Error('请先解锁参与合并的图层。')
+      if (!canMergeLayers(lower, upper)) throw new Error('请先栅格化调整图层。')
       const merged = new Map<string, string>()
       for (const frame of doc.frames) {
         const lowerContent = lower.visible ? doc.cels[frame.id][lower.id] : null, upperContent = upper.visible ? doc.cels[frame.id][upper.id] : null
@@ -441,6 +461,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   pastePixels: (pixels, width, height) => {
     const state = get()
+    if (state.doc.layers.find(layer => layer.id === state.layerId)?.adjustment) { state.notify(t('请选择像素图层。')); return }
     set({ floating: { pixels, width, height, x: Math.floor((state.doc.width - width) / 2), y: Math.floor((state.doc.height - height) / 2), cut: false, sourceRect: null }, tool: 'move' })
   },
   confirmFloating: () => {
@@ -486,7 +507,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (state.floating) return true
     if (!state.selection) return false
     try {
-      const floating = createSelectionFloat(state.doc, targetFrames(state), state.moveScope === 'frame' ? state.doc.layers.map(layer => layer.id) : [state.layerId], state.selection, state.frameId, state.layerId)
+      const floating = createSelectionFloat(state.doc, targetFrames(state), state.moveScope === 'frame' ? state.doc.layers.filter(layer => !layer.adjustment).map(layer => layer.id) : [state.layerId], state.selection, state.frameId, state.layerId)
       if (floating) set({ floating, playing: false })
       return !!floating
     } catch (error) { state.notify(String(error instanceof Error ? error.message : error), 'error'); return false }
@@ -502,6 +523,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   paintCommit: pixels => {
     const state = get()
+    const layer = state.doc.layers.find(item => item.id === state.layerId)
+    if (layer?.adjustment) {
+      const maskId = layer.adjustment.maskId
+      if (maskId && !layer.locked && state.maskTarget === layer.id) state.transact(t('绘制蒙版'), doc => { doc.contents[maskId] = pixels })
+      return
+    }
     const cid = state.doc.cels[state.frameId]?.[state.layerId], original = cid && state.doc.contents[cid]
     if (pixels.every((value, i) => value === (original ? original[i] : 0))) return
     state.transact('像素绘制', doc => { editablePixels(doc, state.frameId, state.layerId).set(pixels) })
@@ -516,7 +543,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const layer = state.doc.layers.find(l => l.id === state.layerId)!
     if (state.wandSampleLayer && !layer.visible) { state.notify(t('当前图层不可见，请先显示图层。')); return }
     const cid = state.doc.cels[state.frameId]?.[state.layerId]
-    const pixels = state.wandSampleLayer ? cid ? state.doc.contents[cid] : new Uint8ClampedArray(state.doc.width * state.doc.height * 4) : compositeFrame(state.doc, state.frameId)
+    const pixels = state.wandSampleLayer && !layer.adjustment ? cid ? state.doc.contents[cid] : new Uint8ClampedArray(state.doc.width * state.doc.height * 4) : compositeFrame(state.doc, state.frameId)
     const wandSeed = previous ?? { point, base: state.selection, mode: state.selectionMode }
     const next = colorSelection(pixels, state.doc.width, state.doc.height, point, state.wandTolerance, state.wandContiguous)
     set({ selection: combineSelection(wandSeed.base, next, wandSeed.mode, state.doc.width, state.doc.height), wandSeed })
@@ -527,6 +554,8 @@ export function foregroundHex(doc: PixelDocument, color: string): string {
 }
 export function currentColor(): Color {
   const state = useEditor.getState(), color = hexToColor(state.color)
+  if (state.maskTarget === state.layerId && state.doc.layers.find(layer => layer.id === state.layerId)?.adjustment?.maskId)
+    return [state.maskTone, state.maskTone, state.maskTone, 255]
   return state.doc.paletteConstraint ? paletteMapper(state.doc.palette)(color) : color
 }
 export function pickColor(x: number, y: number): void {

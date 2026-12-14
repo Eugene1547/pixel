@@ -14,7 +14,16 @@ export interface ReferenceImage extends Rect {
   keepAspect: boolean
 }
 export type Direction = 'forward' | 'reverse' | 'pingpong'
-export interface Layer { id: string; name: string; visible: boolean; locked: boolean; alphaLock: boolean }
+export interface LayerAdjustment {
+  settings: import('../core/color-adjustment').ColorAdjustment
+  opacity: number
+  clipped: boolean
+  maskId?: string
+  maskDisabled?: boolean
+  frameIds?: string[]
+  clipId?: string
+}
+export interface Layer { id: string; name: string; visible: boolean; locked: boolean; alphaLock: boolean; adjustment?: LayerAdjustment }
 export interface Frame { id: string; durationMs: number }
 export interface Clip {
   id: string; name: string; frameIds: string[]; direction: Direction; loop: boolean; speedMultiplier: number

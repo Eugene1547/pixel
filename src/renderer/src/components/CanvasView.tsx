@@ -97,12 +97,13 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       }
       ctx.restore()
     }
-    const main = compositeFrame(doc, frameId)
+    let main: Uint8ClampedArray
     if (stroke.current?.preview) {
-      const cid = doc.cels[frameId]?.[state.layerId] ?? 'preview'
+      const maskId = doc.layers.find(layer => layer.id === state.layerId)?.adjustment?.maskId
+      const cid = maskId ?? doc.cels[frameId]?.[state.layerId] ?? 'preview'
       const previewDoc = { ...doc, cels: { ...doc.cels, [frameId]: { ...doc.cels[frameId], [state.layerId]: cid } }, contents: { ...doc.contents, [cid]: stroke.current.preview } }
-      main.set(compositeFrame(previewDoc, frameId))
-    }
+      main = compositeFrame(previewDoc, frameId)
+    } else main = compositeFrame(doc, frameId)
     if (state.tiled) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (x || y) draw(main, x * doc.width, y * doc.height, doc.width, doc.height, 0.32)
     ctx.fillStyle = ctx.createPattern(tile, 'repeat')!; ctx.fillRect(origin.x, origin.y, doc.width * zoom, doc.height * zoom)
     drawReferences()
@@ -188,7 +189,8 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     if (s.tool === 'brush' || s.tool === 'eraser') s.points.push(...linePoints(s.last, point).slice(1))
     const points = ['line', 'rectangle', 'ellipse'].includes(s.tool) ? shapePoints(s.tool as 'line', s.start, point, current.filled) :
       current.perfect && current.brushSize === 1 && s.tool === 'brush' ? perfectPath(s.points) : s.points
-    s.preview = paintPath(s.original, doc.width, doc.height, points, { color: currentColor(), size: current.brushSize, opacity: s.tool === 'eraser' ? current.eraserOpacity : current.paintOpacity, erase: s.tool === 'eraser', selection: current.selection, alphaLock: doc.layers.find(l => l.id === current.layerId)?.alphaLock })
+    const maskErase = s.tool === 'eraser' && current.maskTarget === current.layerId && !!doc.layers.find(layer => layer.id === current.layerId)?.adjustment?.maskId
+    s.preview = paintPath(s.original, doc.width, doc.height, points, { color: maskErase ? [0, 0, 0, 255] : currentColor(), size: current.brushSize, opacity: s.tool === 'eraser' ? current.eraserOpacity : current.paintOpacity, erase: s.tool === 'eraser' && !maskErase, selection: current.selection, alphaLock: doc.layers.find(l => l.id === current.layerId)?.alphaLock })
     s.last = point; setRevision(r => r + 1)
   }
   const down = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -206,6 +208,12 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       }
       return
     }
+    const layer = doc.layers.find(l => l.id === current.layerId)!
+    const maskId = current.maskTarget === layer.id && layer.adjustment?.maskId
+    if (layer.adjustment && !['selection', 'pen', 'wand', 'eyedropper'].includes(tool) &&
+        (!maskId || tool === 'move' || tool === 'pen-draw')) {
+      current.notify(t('请选择像素图层或点击蒙版缩略图。')); return
+    }
     if (tool === 'pen' || tool === 'pen-draw') { pen.down(referenceLocation(event), event.metaKey || event.ctrlKey); return }
     const transformRect = current.floating ?? current.selection
     if (tool === 'move' && transformRect) {
@@ -220,10 +228,9 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     if (tool === 'eyedropper') { pickColor(point.x, point.y); return }
     if (current.playing) current.set({ playing: false })
     if (tool === 'wand') { current.selectColor(point); return }
-    const layer = doc.layers.find(l => l.id === current.layerId)!
     if (!['selection', 'move'].includes(tool) && (layer.locked || !layer.visible)) { current.notify(layer.locked ? t("当前图层已锁定，请先解锁。") : t("当前图层不可见，请先显示图层。")); return }
     if (current.floating && tool !== 'move') { current.notify(t("按 Enter 确认浮动内容，或按 Esc 取消。")); return }
-    const cid = doc.cels[frameId]?.[current.layerId], original = cid ? doc.contents[cid] : new Uint8ClampedArray(doc.width * doc.height * 4)
+    const cid = maskId || doc.cels[frameId]?.[current.layerId], original = cid ? doc.contents[cid] : new Uint8ClampedArray(doc.width * doc.height * 4)
     const s: Stroke = { tool, start: point, last: point, points: [point], original, screen: { x: event.clientX, y: event.clientY }, pan: current.pan }
     stroke.current = s
     if (tool === 'fill') { current.paintCommit(floodFill(original, doc.width, doc.height, point, { color: currentColor(), size: 1, opacity: current.paintOpacity, selection: current.selection, alphaLock: layer.alphaLock })); stroke.current = null }

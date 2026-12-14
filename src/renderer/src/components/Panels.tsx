@@ -13,6 +13,8 @@ import { useEditor, foregroundHex, canUseTool, type Tool } from '../store'
 import { processCancelable } from '../services'
 import { IconButton, PixelPreview, Toggle, NumberField, Modal } from './common'
 import { ColorPicker } from './ColorPicker'
+import { AdjustmentPanel } from './AdjustmentPanel'
+import { inAdjustmentRange } from '../../../core/adjustment-layer'
 import { LayerPanel } from './LayerPanel'
 export { LayerPanel } from './LayerPanel'
 import { PaletteLibraryControls } from './PaletteLibraryControls'
@@ -99,8 +101,17 @@ export function SidePanel() {
     if (target < 0) changeSlots([...slots, s.color])
     else changeSlots(slots.map((c, i) => i === target ? s.color : c))
   }
-  return <aside className="side-panel">
-    <section aria-label={t("调色板")}>
+  const [width, setWidth] = useState(276)
+  const activeEffect = !!s.doc.layers.find(layer => layer.id === s.layerId)?.adjustment
+  const [paletteOpen, setPaletteOpen] = useState(!activeEffect)
+  useEffect(() => { setPaletteOpen(!activeEffect) }, [activeEffect])
+  return <aside className="side-panel" style={{ width }}>
+    <div className="panel-resizer" onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
+      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setWidth(Math.max(248, Math.min(430, window.innerWidth - e.clientX))) }} />
+    <button className="palette-heading" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(!paletteOpen)}>
+      {paletteOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}{t('调色板')}<span className="spacer" /><i style={{ background: color }} />
+    </button>
+    <section className="palette-scroll" hidden={!paletteOpen} aria-label={t("调色板")}>
     <div className="color-controls"><ColorPicker color={s.color} onChange={color => s.set({ color })} /></div>
     <div className="palette-panel">
       <PaletteLibraryControls />
@@ -118,6 +129,7 @@ export function SidePanel() {
       </details>
     </div>
     </section>
+    <AdjustmentPanel />
     <section className="layers-section" aria-label={t("图层")}><LayerPanel /></section>
     {recolorOpen && <RecolorDialog scope={recolorScope} onClose={() => setRecolorOpen(false)} />}
   </aside>
@@ -240,12 +252,13 @@ function CelGrid() {
       <div className={`cel-label ${layer.id === s.layerId ? 'selected' : ''}`}><button className="cel-layer-name" onClick={() => { if (!s.floating) s.set({ layerId: layer.id }); else s.notify(t("请先确认或取消浮动选区。")) }}>{layer.locked && <Lock size={12} />}<span>{layer.name}</span></button><IconButton icon={layer.visible ? Eye : EyeOff} label={t("\u65F6\u95F4\u8F74{0} {1}", [layer.visible ? t("\u9690\u85CF") : t("\u663E\u793A"), layer.name])} onClick={() => s.transact(t("修改图层可见性"), doc => { doc.layers.find(l => l.id === layer.id)!.visible = !layer.visible })} /></div>
       {s.doc.frames.map((f, column) => {
         const cid = s.doc.cels[f.id]?.[layer.id], pixels = cid ? s.doc.contents[cid] : null
+        const adjusted = layer.adjustment && inAdjustmentRange(s.doc, f.id, layer.adjustment)
         const empty = !pixels || !pixels.some((alpha, i) => i % 4 === 3 && alpha > 0), linked = !!cid && (references.get(cid) ?? 0) > 1
         const active = s.frameId === f.id && s.layerId === layer.id
-        return <button key={f.id} className={`cel ${active ? 'active' : ''} ${s.selectedFrames.includes(f.id) ? 'selected-column' : ''}`} aria-label={t("{0} \u00B7 \u5E27 {1} \u00B7 {2}", [layer.name, column + 1, empty ? t("\u7A7A\u767D") : linked ? t("\u94FE\u63A5") : t("\u72EC\u7ACB")])} aria-pressed={active} data-testid={`cel-${row}-${column}`}
+        return <button key={f.id} className={`cel ${active ? 'active' : ''} ${s.selectedFrames.includes(f.id) ? 'selected-column' : ''}`} aria-label={t("{0} \u00B7 \u5E27 {1} \u00B7 {2}", [layer.name, column + 1, adjusted ? t('调整') : empty ? t("\u7A7A\u767D") : linked ? t("\u94FE\u63A5") : t("\u72EC\u7ACB")])} aria-pressed={active} data-testid={`cel-${row}-${column}`}
           onPointerDown={event => { if (event.button === 2) event.preventDefault() }} onContextMenu={event => openMenu(event, f.id, layer.id)} onKeyDown={event => menuKey(event, f.id, layer.id)}
           onClick={e => { if (s.floating) { s.notify(t("请先确认或取消浮动选区。")); return } s.chooseFrame(f.id, e.metaKey || e.ctrlKey, e.shiftKey); s.set({ layerId: layer.id }) }}>
-          {!empty && pixels && <PixelPreview pixels={pixels} width={s.doc.width} height={s.doc.height} />}{linked ? <Link2 size={12} /> : empty ? <Circle size={8} /> : null}<span>{linked ? t("链接") : empty ? t("空") : ''}</span>
+          {adjusted ? <SlidersHorizontal size={13} /> : <>{!empty && pixels && <PixelPreview pixels={pixels} width={s.doc.width} height={s.doc.height} />}{linked ? <Link2 size={12} /> : empty ? <Circle size={8} /> : null}<span>{linked ? t("链接") : empty ? t("空") : ''}</span></>}
         </button>
       })}
     </div>)}

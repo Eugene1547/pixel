@@ -1,16 +1,84 @@
-import type { Color, PixelDocument, Point, Rect, Selection } from '../shared/types'
+import type { Color, LayerAdjustment, PixelDocument, Point, Rect, Selection } from '../shared/types'
 import { selected } from './selection'
+import { inAdjustmentRange } from './adjustment-layer'
+import { applyAdjustment } from './color-adjustment'
+import { checkMemory, collectUnused, id } from './document'
 
 export function compositeFrame(doc: PixelDocument, frameId: string): Uint8ClampedArray {
   const output = new Uint8ClampedArray(doc.width * doc.height * 4)
-  for (const layer of doc.layers) {
-    if (!layer.visible) continue
-    const contentId = doc.cels[frameId]?.[layer.id], source = contentId && doc.contents[contentId]
-    if (!source) continue
-    for (let i = 0; i < output.length; i += 4) blend(output, i, source, i)
+  // Apply clipped stacks to their source pixels before blending with the background.
+  let base: Uint8ClampedArray | null = null
+  let copied = false
+  const globalEffects: LayerAdjustment[] = []
+  const apply = (pixels: Uint8ClampedArray, effect: LayerAdjustment) => {
+    const mask = effect.maskId && !effect.maskDisabled ? doc.contents[effect.maskId] : undefined
+    applyAdjustment(pixels, effect.settings, effect.opacity, mask)
   }
+  const flush = () => {
+    if (base) for (let i = 0; i < output.length; i += 4) blend(output, i, base, i)
+    for (const effect of globalEffects) apply(output, effect)
+    globalEffects.length = 0
+    base = null
+    copied = false
+  }
+  for (const layer of doc.layers) {
+    const effect = layer.adjustment
+    if (!effect) {
+      flush()
+      const cid = doc.cels[frameId]?.[layer.id]
+      base = layer.visible && cid ? doc.contents[cid] : null
+      continue
+    }
+    if (!layer.visible || !inAdjustmentRange(doc, frameId, effect)) continue
+    if (!effect.clipped) { globalEffects.push(effect); continue }
+    if (!base) continue
+    if (!copied) { base = base.slice(); copied = true }
+    apply(base, effect)
+  }
+  flush()
   return output
 }
+/** Bake the visible stack through the selected adjustment into one editable pixel layer. */
+export function rasterizeAdjustment(doc: PixelDocument, layerId: string) {
+  const index = doc.layers.findIndex(layer => layer.id === layerId)
+  const target = doc.layers[index]
+  if (!target?.adjustment || index < 1) throw new Error('请选择包含下方像素层的调整图层。')
+  let start = 0
+  if (target.adjustment.clipped) {
+    start = index - 1
+    while (start > 0 && doc.layers[start].adjustment?.clipped) start--
+    if (doc.layers[start].adjustment) throw new Error('请将剪贴调整移到像素层正上方。')
+  } else {
+    for (const layer of doc.layers.slice(index + 1)) {
+      if (!layer.adjustment) break
+      if (layer.adjustment.clipped) throw new Error('请先栅格化上方的剪贴调整。')
+    }
+  }
+  const layers = doc.layers.slice(start, index + 1)
+  if (layers.some(layer => !layer.visible || layer.locked) || !layers.some(layer => !layer.adjustment))
+    throw new Error('请先显示并解锁参与栅格化的图层。')
+  const source = { ...doc, layers }
+  const rendered = new Map<string, string | null>()
+  for (const frame of doc.frames) {
+    const row = doc.cels[frame.id]
+    const key = JSON.stringify(layers.map(layer => layer.adjustment ? inAdjustmentRange(doc, frame.id, layer.adjustment) : row[layer.id]))
+    if (!rendered.has(key)) {
+      const pixels = compositeFrame(source, frame.id)
+      let cid = null
+      if (pixels.some((alpha, i) => i % 4 === 3 && alpha)) {
+        checkMemory(doc, pixels.byteLength)
+        cid = id()
+        doc.contents[cid] = pixels
+      }
+      rendered.set(key, cid)
+    }
+    for (const layer of layers) delete row[layer.id]
+    row[target.id] = rendered.get(key)!
+  }
+  doc.layers.splice(start, layers.length, { ...target, adjustment: undefined })
+  collectUnused(doc)
+}
+
 export function blend(target: Uint8ClampedArray, at: number, source: ArrayLike<number>, offset = 0): void {
   const alpha = source[offset + 3] / 255
   if (!alpha) return

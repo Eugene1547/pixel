@@ -40,6 +40,7 @@ export function draftDocument(doc: PixelDocument): PixelDocument {
 }
 export function collectUnused(doc: PixelDocument): void {
   const used = new Set(Object.values(doc.cels).flatMap(row => Object.values(row)).filter(Boolean))
+  for (const layer of doc.layers) if (layer.adjustment?.maskId) used.add(layer.adjustment.maskId)
   for (const contentId of Object.keys(doc.contents)) if (!used.has(contentId)) delete doc.contents[contentId]
 }
 export function contentReferences(doc: PixelDocument, contentId: string): { frameId: string; layerId: string }[] {
@@ -49,6 +50,7 @@ export function contentReferences(doc: PixelDocument, contentId: string): { fram
 export function editablePixels(doc: PixelDocument, frameId: string, layerId: string): Uint8ClampedArray {
   const layer = doc.layers.find(l => l.id === layerId)
   if (!layer || layer.locked) throw new Error('当前图层已锁定，请先解锁。')
+  if (layer.adjustment) throw new Error('请选择像素图层。')
   const row = doc.cels[frameId]
   if (!row) throw new Error('当前帧不存在。')
   if (!row[layerId]) {
@@ -107,6 +109,9 @@ export function deleteFrames(doc: PixelDocument, frameIds: string[]): string {
   for (const frameId of frameIds) delete doc.cels[frameId]
   for (const clip of doc.clips) clip.frameIds = clip.frameIds.filter(f => !frameIds.includes(f))
   doc.clips = doc.clips.filter(c => c.frameIds.length > 0)
+  for (const { adjustment } of doc.layers) {
+    if (adjustment?.frameIds) adjustment.frameIds = adjustment.frameIds.filter(id => !frameIds.includes(id))
+  }
   collectUnused(doc)
   return doc.frames[Math.min(Math.max(0, firstIndex), doc.frames.length - 1)].id
 }

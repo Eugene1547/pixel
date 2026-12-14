@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addFrame, addLayer, createDocument, editablePixels } from '../../src/core/document'
-import { adjustColors, adjustmentDefaults, type ColorAdjustment } from '../../src/core/color-adjustment'
+import { adjustColors, adjustmentDefaults, curveLookup, type ColorAdjustment } from '../../src/core/color-adjustment'
 import { smoothColors } from '../../src/core/color-smoothing'
 import { remapDocument } from '../../src/core/recolor'
 import { useEditor } from '../../src/renderer/src/store'
@@ -15,6 +15,17 @@ function adjusted(settings: ColorAdjustment) {
   return Array.from(adjustColors(doc, [frame], [layer], null, settings).doc.contents[content])
 }
 describe('color adjustment', () => {
+  it('offers the same contrast independently of brightness', () => {
+    expect(adjusted({ mode: 'contrast', values: [30] })).toEqual(adjusted({ mode: 'brightness', values: [0, 30] }))
+    expect(adjusted({ mode: 'contrast', values: [-100] })).toEqual([128, 128, 128, 128])
+  })
+  it('builds an identity curve by default and applies control points only to selected RGB', () => {
+    expect(Array.from(curveLookup(adjustmentDefaults('curves').values))).toEqual(Array.from({ length: 256 }, (_, i) => i))
+    expect(() => curveLookup([0, 0, 127, 140, 127, 160, 255, 255])).toThrow()
+    const { doc, frame, layer, content } = sample([0, 128, 255, 75, 0, 128, 255, 75])
+    const result = adjustColors(doc, [frame], [layer], { x: 0, y: 0, width: 1, height: 1 }, { mode: 'curves', values: [0, 5, 128, 180, 255, 245] })
+    expect(Array.from(result.doc.contents[content])).toEqual([5, 180, 245, 75, 0, 128, 255, 75])
+  })
   it('adjusts each parameter family and preserves alpha', () => {
     expect(adjusted({ mode: 'hsl', values: [120, 0, 0] })).toEqual([0, 255, 0, 128])
     expect(adjusted({ mode: 'hsl', values: [0, -100, 0] })).toEqual([128, 128, 128, 128])
