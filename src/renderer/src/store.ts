@@ -6,13 +6,14 @@ import { addImageLayer } from '../../core/image-import'
 import { addFrame, addLayer, checkMemory, collectUnused, contentReferences, createDocument, deleteFrames, detachPartialLinks, draftDocument, editablePixels, id, newClip, normalizeClips, validateSize } from '../../core/document'
 import { colorToHex, hexToColor, paletteMapper } from '../../core/color'
 import { remapDocument, type RecolorScope } from '../../core/recolor'
-import { blend, compositeFrame, contains, cropPixels, flipPixels, paintPath, resizePixels, translatePixels } from '../../core/pixels'
+import { blend, compositeFrame, contains, cropPixels, fillRegion, flipPixels, paintPath, resizePixels, translatePixels } from '../../core/pixels'
+import { DEFAULT_TEXTURE_BRUSH, newTextureSeed, type TextureBrushSettings } from '../../core/texture-brush'
 import { colorSelection, combineSelection, flipSelection, moveSelection, type SelectionMode } from '../../core/selection'
 import { MAX_PEN_ANCHORS, penAnchor, penSelection, penStrokePoints, type PenAnchor } from '../../core/pen-selection'
 import { documentsEqual } from '../../core/document-equality'
 import { applyFloating, createSelectionFloat, flipFloating, resizeFloating, type FloatingSelection } from '../../core/selection-transform'
 
-export type Tool = 'brush' | 'pen-draw' | 'eraser' | 'fill' | 'eyedropper' | 'selection' | 'pen' | 'wand' | 'move' | 'line' | 'rectangle' | 'ellipse' | 'pan'
+export type Tool = 'brush' | 'pen-draw' | 'texture' | 'eraser' | 'fill' | 'eyedropper' | 'selection' | 'pen' | 'wand' | 'move' | 'line' | 'rectangle' | 'ellipse' | 'pan'
 
 export function canUseTool(tool: Tool, state: Pick<EditorState, 'floating'>): boolean {
   return !state.floating || tool === 'move'
@@ -45,6 +46,8 @@ interface EditorState {
   maskTarget: string | null
   maskTone: number
   brushSize: number
+  textureBrush: TextureBrushSettings
+  textureSeed: number
   paintOpacity: number
   eraserOpacity: number
   spacePan: boolean
@@ -113,7 +116,8 @@ interface EditorState {
   cancelFloating: () => void
   beginTransform: () => boolean
   resizeFloating: (rect: { x: number; y: number; width: number; height: number }) => boolean
-  paintCommit: (pixels: Uint8ClampedArray) => void
+  paintCommit: (pixels: Uint8ClampedArray, label?: string) => void
+  fillForeground: () => void
   recolor: (scope: RecolorScope) => void
   selectColor: (point: Point, previous?: WandSelection) => void
   appendPenAnchor: (point: Point) => boolean
@@ -183,6 +187,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   sessions: [initialSession], activeSessionId: initialSession.sessionId, viewReady: false, auxiliary: null, previewScale: 1,
   doc: initial, path: null, savedDoc: initial, frameId: initial.frames[0].id, layerId: initial.layers[0].id,
   selectedFrames: [initial.frames[0].id], clipId: null, tool: 'brush', color: '#73bed3', brushSize: 1, perfect: true, filled: false,
+  textureBrush: { ...DEFAULT_TEXTURE_BRUSH }, textureSeed: newTextureSeed(),
   paintOpacity: 1, eraserOpacity: 1, spacePan: false, pointerArea: null,
   referenceId: null, referenceEditing: false, referencePreview: null,
   selection: null, selectionMode: 'replace', penPath: [], wandTolerance: 0, wandContiguous: true, wandSampleLayer: true, wandSeed: null,
@@ -521,7 +526,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       set({ floating: resizeFloating(float, rect) }); return true
     } catch (error) { state.notify(String(error instanceof Error ? error.message : error), 'error'); return false }
   },
-  paintCommit: pixels => {
+  paintCommit: (pixels, label = '像素绘制') => {
     const state = get()
     const layer = state.doc.layers.find(item => item.id === state.layerId)
     if (layer?.adjustment) {
@@ -531,7 +536,19 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const cid = state.doc.cels[state.frameId]?.[state.layerId], original = cid && state.doc.contents[cid]
     if (pixels.every((value, i) => value === (original ? original[i] : 0))) return
-    state.transact('像素绘制', doc => { editablePixels(doc, state.frameId, state.layerId).set(pixels) })
+    state.transact(label, doc => { editablePixels(doc, state.frameId, state.layerId).set(pixels) })
+  },
+  fillForeground: () => {
+    const state = get(), { doc, layerId, frameId, selection } = state
+    if (state.floating) { state.notify(t('请先确认或取消浮动选区。')); return }
+    if (state.referenceEditing || state.penPath.length) return
+    const layer = doc.layers.find(item => item.id === layerId)
+    if (!layer || layer.adjustment) { state.notify(t('请选择像素图层。')); return }
+    if (layer.locked || !layer.visible) { state.notify(t(layer.locked ? '当前图层已锁定，请先解锁。' : '当前图层不可见，请先显示图层。')); return }
+    const color = currentColor()
+    if (!color[3] || (selection && (!selection.width || !selection.height)) || (layer.alphaLock && !doc.cels[frameId]?.[layerId])) return
+    if (state.playing) state.set({ playing: false })
+    state.transact(t('前景色填充'), draft => fillRegion(editablePixels(draft, frameId, layerId), doc.width, doc.height, color, selection, layer.alphaLock))
   },
   recolor: scope => {
     const state = get()

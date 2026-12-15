@@ -40,6 +40,11 @@ export function normalizePreferences(value: unknown): Preferences | null {
 // Chinese source keys keep the existing copy reviewable. Variables are positional
 // so a translation can reorder them without touching document names or values.
 export const english: Record<string, string> = {
+  '纹理画笔': 'Texture brush', '纹理画笔大小': 'Texture brush size', '树叶笔尖': 'Foliage tip',
+  '树叶笔尖：{0}': 'Foliage tip: {0}', '笔尖预览': 'Tip preview', '形状': 'Shape',
+  '圆形': 'Round', '团簇': 'Cluster', '尖梢': 'Taper', '椭圆率': 'Ellipse ratio',
+  '边缘波动': 'Edge variation', '波动随机性': 'Edge randomness', '稀疏过渡': 'Falloff', '外缘散布': 'Edge scatter', '颗粒大小': 'Grain size',
+  '前景色填充': 'Fill with foreground color',
   '钢笔': 'Pen', '路径选区': 'Path selection', '描边路径 · Enter': 'Stroke path · Enter', '钢笔描边': 'Pen stroke',
   '钢笔描边需要 2–512 个锚点。': 'Pen strokes need 2–512 anchors.',
   '钢笔：P 后单击添锚点，拖动拉出曲线；Enter 描边，点回起点闭合描边，Backspace 撤回锚点，Esc 取消路径。': 'Pen: press P to add anchors; drag to curve. Enter strokes the path; click the first anchor for a closed stroke. Backspace removes an anchor; Esc cancels.',

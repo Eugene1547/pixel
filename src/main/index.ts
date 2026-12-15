@@ -313,6 +313,7 @@ function createApplicationMenu(): void {
         { label: t("灰度"), click: send('grayscale') }, { label: t("反相"), click: send('invert') },
         { type: 'separator' }, { label: t("颜色平滑"), click: send('smoothing') }
       ] },
+      { label: t('前景色填充'), click: send('fill-foreground') },
       { type: 'separator' },
       { label: t("撤销"), accelerator: 'CmdOrCtrl+Z', click: send('undo') },
       { label: t("重做"), accelerator: 'CmdOrCtrl+Shift+Z', click: send('redo') },

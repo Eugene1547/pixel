@@ -19,10 +19,12 @@ import { LayerPanel } from './LayerPanel'
 export { LayerPanel } from './LayerPanel'
 import { PaletteLibraryControls } from './PaletteLibraryControls'
 import { FrameContextMenu, type FrameMenuTarget } from './FrameContextMenu'
-import { PathSelectionIcon } from './tool-icons'
+import { PathSelectionIcon, TextureBrushIcon } from './tool-icons'
+import { TextureBrushOptions } from './TextureBrushOptions'
 
 const tools: { id: Tool; icon: typeof Pencil; name: string; key: string }[] = [
-  { id: 'brush', icon: Pencil, name: '画笔', key: 'B' }, { id: 'pen-draw', icon: PenTool, name: '钢笔', key: 'P' }, { id: 'eraser', icon: Eraser, name: '橡皮', key: 'E' },
+  { id: 'brush', icon: Pencil, name: '画笔', key: 'B' }, { id: 'pen-draw', icon: PenTool, name: '钢笔', key: 'P' },
+  { id: 'texture', icon: TextureBrushIcon, name: '纹理画笔', key: 'T' }, { id: 'eraser', icon: Eraser, name: '橡皮', key: 'E' },
   { id: 'fill', icon: PaintBucket, name: '填充', key: 'F' }, { id: 'eyedropper', icon: Pipette, name: '吸管', key: 'I' },
   { id: 'selection', icon: Scan, name: '矩形选区', key: 'M' }, { id: 'pen', icon: PathSelectionIcon, name: '路径选区', key: 'Shift+P' }, { id: 'wand', icon: WandSparkles, name: '魔法选取', key: 'W' }, { id: 'move', icon: Move, name: '移动', key: 'K' },
   { id: 'line', icon: Minus, name: '直线', key: 'L' }, { id: 'rectangle', icon: Square, name: '矩形', key: 'R' },
@@ -37,6 +39,7 @@ export function ToolOptions() {
   const s = useEditor(), erasing = s.tool === 'eraser', opacity = erasing ? s.eraserOpacity : s.paintOpacity
   const setOpacity = (value: number) => s.set({ [erasing ? 'eraserOpacity' : 'paintOpacity']: Math.max(0, Math.min(100, Math.round(value))) / 100 })
   return <div className="tool-options"><span className="tool-name">{t(tools.find(tool => tool.id === s.tool)?.name ?? '')}</span>
+    {s.tool === 'texture' && <TextureBrushOptions />}
     {['selection', 'pen', 'wand'].includes(s.tool) && <select aria-label={t('选区模式')} value={s.selectionMode} onChange={e => s.set({ selectionMode: e.target.value as SelectionMode })}>
       <option value="replace">{t('新建选区')}</option><option value="add">{t('添加到选区')}</option><option value="subtract">{t('从选区减去')}</option>
     </select>}

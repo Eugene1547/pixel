@@ -173,6 +173,23 @@ export function floodFill(
   }
   return output
 }
+/** Fill the full cel, or exactly the selected pixels including mask holes. */
+export function fillRegion(pixels: Uint8ClampedArray, width: number, height: number, color: Color, selection: Selection | null, alphaLock = false): void {
+  if (!color[3]) return
+  const area = selection ? clipRect(selection, width, height) : { x: 0, y: 0, width, height }
+  for (let y = area.y; y < area.y + area.height; y++) for (let x = area.x; x < area.x + area.width; x++) {
+    if (selection?.mask && !contains(selection, x, y)) continue
+    const at = (y * width + x) * 4, alpha = pixels[at + 3]
+    if (alphaLock && !alpha) continue
+    if (color[3] === 255) {
+      pixels[at] = color[0]; pixels[at + 1] = color[1]; pixels[at + 2] = color[2]
+      if (!alphaLock) pixels[at + 3] = 255
+    } else {
+      blend(pixels, at, color)
+      if (alphaLock) pixels[at + 3] = alpha
+    }
+  }
+}
 export function shapePoints(shape: 'line' | 'rectangle' | 'ellipse', a: Point, b: Point, filled: boolean): Point[] {
   if (shape === 'line') return linePoints(a, b)
   const rect = rectFromPoints(a, b), points: Point[] = []

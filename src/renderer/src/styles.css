@@ -97,6 +97,21 @@ p { line-height: 1.7; }
 .toggle { display: flex; align-items: center; gap: 6px; min-height: 26px; white-space: nowrap; }
 .subtle { color: var(--muted); font-size: 11px; }
 .options-tail { display: flex; margin-left: auto; gap: 2px; }
+.texture-options { position: relative; flex-shrink: 0; }
+.texture-trigger { gap: 7px; min-height: 27px; padding: 2px 6px 2px 3px; border-color: var(--border); }
+.texture-thumb { width: 21px; height: 21px; display: grid; place-items: center; overflow: hidden; }
+.texture-thumb.checker { background-size: 8px 8px; }
+.texture-popover { position: absolute; top: calc(100% + 5px); left: 0; z-index: 15; width: 270px; max-height: calc(100dvh - 90px); overflow: auto; padding: 10px 12px 12px; border: 1px solid var(--menu-border); border-radius: 4px; background: var(--panel); box-shadow: 0 5px 18px rgba(0,0,0,.3); }
+.texture-preview { display: grid; place-items: center; min-height: 108px; margin-bottom: 8px; border: 1px solid var(--border); }
+.texture-preview canvas, .texture-thumb canvas { display: block; image-rendering: pixelated; }
+.texture-row { display: flex; align-items: center; min-height: 34px; gap: 8px; color: var(--field-text); white-space: nowrap; }
+.texture-row > :is(select, input, .texture-grain) { margin-left: auto; }
+.texture-row select { width: 118px; }
+.texture-row input[type="range"] { width: 92px; min-width: 0; }
+.texture-percent { width: 31px; text-align: right; font-variant-numeric: tabular-nums; }
+.texture-grain { display: flex; gap: 2px; }
+.texture-grain button { padding: 2px 6px; }
+.texture-grain button[aria-pressed="true"] { background: var(--selected); color: var(--selected-text); border-color: var(--blue); }
 .button-group { display: flex; gap: 2px; }
 .workspace { flex: 1; min-height: 0; display: flex; }
 .tool-rail { width: 44px; flex-shrink: 0; border-right: 1px solid var(--edge); background: var(--shell); display: flex; flex-direction: column; align-items: center; padding: 8px 0; gap: 2px; }

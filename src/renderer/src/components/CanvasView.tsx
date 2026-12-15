@@ -1,6 +1,6 @@
 import { t } from '../../../shared/i18n'
-import { useEffect, useRef, useState } from 'react'
-import type { Point, Rect, ReferenceImage, Selection } from '../../../shared/types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { PixelDocument, Point, Rect, ReferenceImage, Selection } from '../../../shared/types'
 import { resizeReference, MAX_REFERENCE_SIZE, type ReferenceCorner } from '../../../core/reference'
 import { clipRect, compositeFrame, floodFill, linePoints, paintPath, perfectPath, rectFromPoints, shapePoints, translatePixels } from '../../../core/pixels'
 import { combineSelection, selected, type SelectionMode } from '../../../core/selection'
@@ -11,10 +11,16 @@ import { IconButton } from './common'
 import { usePreferences } from '../preferences'
 import { eyedropperCursor, fillCursor, penCursor, pathSelectionCursor } from '../tool-cursors'
 import { drawPenPath, usePenSelection } from './usePenSelection'
+import { beginTextureStroke, newTextureSeed, textureStamp } from '../../../core/texture-brush'
 
-interface Stroke { tool: Tool; panSource?: 'space' | 'tool' | 'middle'; start: Point; last: Point; points: Point[]; original: Uint8ClampedArray; preview?: Uint8ClampedArray; screen: Point; pan: Point; selectionGesture?: { base: Selection | null; mode: SelectionMode } }
+interface Stroke { tool: Tool; panSource?: 'space' | 'tool' | 'middle'; start: Point; last: Point; points: Point[]; original: Uint8ClampedArray; preview?: Uint8ClampedArray; screen: Point; pan: Point; selectionGesture?: { base: Selection | null; mode: SelectionMode }
+  texture?: { draft: ReturnType<typeof beginTextureStroke>; doc: PixelDocument; frameId: string; layerId: string }
+}
 interface ReferenceGesture { id: string; start: Point; rect: Rect; corner?: ReferenceCorner; keepAspect: boolean }
 const MIN_ZOOM = .01
+const emptyPixels = new Uint8ClampedArray()
+const sameTextureTarget = (texture: NonNullable<Stroke['texture']>, state: ReturnType<typeof useEditor.getState>) =>
+  state.tool === 'texture' && texture.doc === state.doc && texture.frameId === state.frameId && texture.layerId === state.layerId && !state.floating
 
 export function fittedZoom(scale: number, max: number) {
   return Math.max(MIN_ZOOM, Math.min(max, scale >= .25 ? Math.floor(scale * 4) / 4 : scale))
@@ -31,6 +37,9 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
   const [transformCursor, setTransformCursor] = useState('move')
   const transformGesture = useRef<{ rect: Rect; start: Point; handle: TransformHandle | 'move'; before: FloatingSelection | null } | null>(null)
   const pen = usePenSelection(zoom)
+  const textureTip = useMemo(() => state.tool === 'texture' ? textureStamp(state.textureBrush, state.textureSeed) : null,
+    [state.tool, state.textureBrush, state.textureSeed])
+  const textureColor = textureTip ? currentColor() : null
   useEffect(() => {
     let cancelled = false
     const refs = doc.references ?? [], bytes = new Set(refs.map(ref => ref.bytes))
@@ -104,7 +113,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       ctx.restore()
     }
     let main: Uint8ClampedArray
-    if (stroke.current?.preview) {
+    if (stroke.current?.preview && (!stroke.current.texture || sameTextureTarget(stroke.current.texture, state))) {
       const maskId = doc.layers.find(layer => layer.id === state.layerId)?.adjustment?.maskId
       const cid = maskId ?? doc.cels[frameId]?.[state.layerId] ?? 'preview'
       const previewDoc = { ...doc, cels: { ...doc.cels, [frameId]: { ...doc.cels[frameId], [state.layerId]: cid } }, contents: { ...doc.contents, [cid]: stroke.current.preview } }
@@ -121,6 +130,19 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       }
     }
     draw(state.floating ? floatingPreview(doc, state.floating, frameId, state.layerId) : main)
+    if (textureTip && textureColor && cursor && !stroke.current && !state.referenceEditing && !altPressed && !state.spacePan && !state.playing && !state.floating) {
+      const layer = doc.layers.find(item => item.id === state.layerId)
+      if (layer?.visible && !layer.locked && !layer.adjustment) {
+        const cid = doc.cels[frameId]?.[layer.id], pixels = cid ? doc.contents[cid] : null
+        ctx.beginPath()
+        for (const p of textureTip.points) {
+          const x = cursor.x + p.x, y = cursor.y + p.y
+          if (x < 0 || y < 0 || x >= doc.width || y >= doc.height || !selected(state.selection, x, y) || (layer.alphaLock && !pixels?.[(y * doc.width + x) * 4 + 3])) continue
+          ctx.rect(origin.x + x * zoom, origin.y + y * zoom, zoom, zoom)
+        }
+        ctx.fillStyle = `rgba(${textureColor[0]},${textureColor[1]},${textureColor[2]},${.65 * textureColor[3] / 255})`; ctx.fill()
+      }
+    }
     if (state.grid && zoom >= 6) {
       ctx.strokeStyle = token('--canvas-grid'); ctx.lineWidth = 1 / dpr; ctx.beginPath()
       for (let x = 1; x < doc.width; x++) { ctx.moveTo(origin.x + x * zoom, origin.y); ctx.lineTo(origin.x + x * zoom, origin.y + doc.height * zoom) }
@@ -167,7 +189,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       ctx.fillStyle = token('--panel')
       for (const [xx, yy] of [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]) { ctx.fillRect(xx - 4, yy - 4, 8, 8); ctx.strokeRect(xx - 4, yy - 4, 8, 8) }
     }
-  }, [doc, frameId, zoom, pan, size, state.grid, state.tiled, state.onion, state.onionBefore, state.onionAfter, state.onionOpacity, state.onionTint, state.playing, state.floating, state.selection, state.selectionMode, state.penPath, pen.hover, state.layerId, state.tool, state.brushSize, state.referenceId, state.referenceEditing, state.referencePreview, state.spacePan, cursor, revision, theme, altPressed, panning])
+  }, [doc, frameId, zoom, pan, size, state.grid, state.tiled, state.onion, state.onionBefore, state.onionAfter, state.onionOpacity, state.onionTint, state.playing, state.floating, state.selection, state.selectionMode, state.penPath, pen.hover, state.layerId, state.tool, state.brushSize, state.referenceId, state.referenceEditing, state.referencePreview, state.spacePan, cursor, revision, theme, altPressed, panning, textureTip, state.color, state.maskTone])
   const referenceLocation = (event: React.PointerEvent) => {
     const rect = canvas.current!.getBoundingClientRect()
     return { x: (event.clientX - rect.left - origin.x) / zoom, y: (event.clientY - rect.top - origin.y) / zoom }
@@ -217,8 +239,8 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     const layer = doc.layers.find(l => l.id === current.layerId)!
     const maskId = current.maskTarget === layer.id && layer.adjustment?.maskId
     if (layer.adjustment && !['selection', 'pen', 'wand', 'eyedropper'].includes(tool) &&
-        (!maskId || tool === 'move' || tool === 'pen-draw')) {
-      current.notify(t('请选择像素图层或点击蒙版缩略图。')); return
+        (!maskId || tool === 'move' || tool === 'pen-draw' || tool === 'texture')) {
+      current.notify(t(tool === 'texture' ? '请选择像素图层。' : '请选择像素图层或点击蒙版缩略图。')); return
     }
     if (tool === 'pen' || tool === 'pen-draw') { pen.down(referenceLocation(event), event.metaKey || event.ctrlKey); return }
     const transformRect = current.floating ?? current.selection
@@ -236,7 +258,16 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     if (tool === 'wand') { current.selectColor(point); return }
     if (!['selection', 'move'].includes(tool) && (layer.locked || !layer.visible)) { current.notify(layer.locked ? t("当前图层已锁定，请先解锁。") : t("当前图层不可见，请先显示图层。")); return }
     if (current.floating && tool !== 'move') { current.notify(t("按 Enter 确认浮动内容，或按 Esc 取消。")); return }
-    const cid = maskId || doc.cels[frameId]?.[current.layerId], original = cid ? doc.contents[cid] : new Uint8ClampedArray(doc.width * doc.height * 4)
+    const cid = maskId || doc.cels[frameId]?.[current.layerId]
+    if (tool === 'texture') {
+      const draft = beginTextureStroke(current.textureBrush, current.textureSeed, {
+        width: doc.width, height: doc.height, color: currentColor(), selection: current.selection, alphaLock: layer.alphaLock
+      }, referenceLocation(event), cid ? doc.contents[cid] : undefined)
+      stroke.current = { tool, start: point, last: point, points: [], original: emptyPixels, preview: draft.pixels, screen: { x: event.clientX, y: event.clientY }, pan: current.pan, texture: { draft, doc, frameId, layerId: layer.id } }
+      setRevision(r => r + 1)
+      return
+    }
+    const original = cid ? doc.contents[cid] : new Uint8ClampedArray(doc.width * doc.height * 4)
     const s: Stroke = { tool, start: point, last: point, points: [point], original, screen: { x: event.clientX, y: event.clientY }, pan: current.pan }
     stroke.current = s
     if (tool === 'fill') { current.paintCommit(floodFill(original, doc.width, doc.height, point, { color: currentColor(), size: 1, opacity: current.paintOpacity, selection: current.selection, alphaLock: layer.alphaLock })); stroke.current = null }
@@ -283,7 +314,9 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     }
     const s = stroke.current; if (!s) return
     const current = useEditor.getState()
-    if (s.selectionGesture) {
+    if (s.texture) {
+      if (sameTextureTarget(s.texture, current) && s.texture.draft.move(referenceLocation(event))) setRevision(r => r + 1)
+    } else if (s.selectionGesture) {
       if (s.last.x !== point.x || s.last.y !== point.y) updateSelection(s.selectionGesture, s.start, point)
       s.last = point
     }
@@ -292,7 +325,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       else { s.last = point; s.preview = translatePixels(s.original, doc.width, doc.height, point.x - s.start.x, point.y - s.start.y, current.wrap); setRevision(r => r + 1) }
     } else drawStroke(s, point)
   }
-  const up = () => {
+  const up = (event: React.PointerEvent<HTMLCanvasElement>) => {
     pen.up()
     setPanning(false)
     if (transformGesture.current) {
@@ -309,7 +342,14 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       current.set({ referencePreview: null })
     }
     const s = stroke.current; stroke.current = null
-    if (s?.preview && s.tool !== 'move') useEditor.getState().paintCommit(s.preview)
+    if (s?.texture) {
+      setCursor(null)
+      if (sameTextureTarget(s.texture, current)) {
+        const { draft } = s.texture
+        draft.move(referenceLocation(event))
+        if (draft.changed) { current.paintCommit(draft.pixels, t('纹理画笔')); current.set({ textureSeed: newTextureSeed() }) }
+      }
+    } else if (s?.preview && s.tool !== 'move') current.paintCommit(s.preview)
     if (s?.tool === 'move' && !useEditor.getState().floating) useEditor.getState().nudge(s.last.x - s.start.x, s.last.y - s.start.y)
     setRevision(r => r + 1)
   }

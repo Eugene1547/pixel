@@ -10,3 +10,7 @@ export function shortcutHint(text: string, platform = desktopPlatform()): string
   if (platform === 'darwin') return text
   return text.replace(/⌘⇧(?=[A-Z])/g, 'Ctrl+Shift+').replace(/⌘(?=[A-Z,])/g, 'Ctrl+').replace(/⌘/g, 'Ctrl')
 }
+
+export function foregroundFillHint(platform = desktopPlatform()): string {
+  return platform === 'darwin' ? '⌥ Delete' : 'Alt+Backspace'
+}

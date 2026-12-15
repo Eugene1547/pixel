@@ -1,5 +1,6 @@
 import { t, errorText } from '../../shared/i18n'
-import { desktopPlatform, shortcutHint } from '../../shared/shortcuts'
+import { desktopPlatform, foregroundFillHint, shortcutHint } from '../../shared/shortcuts'
+import { textureSize } from '../../core/texture-brush'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, FilePlus2, FolderOpen, ImagePlus, Save, Undo2, Redo2, Download, LoaderCircle, CheckCircle2, AlertCircle, X, Film, CircleHelp } from 'lucide-react'
 import type { ImageSource, PixelDocument, RecoveryEntry } from '../../shared/types'
@@ -175,6 +176,7 @@ export default function App() {
         }
         case 'save': await save(); break
         case 'save-as': await save(true); break
+        case 'fill-foreground': if (!document.querySelector('[role="dialog"]')) current.fillForeground(); break
         case 'resize': setModal('resize'); break
         case 'example': s.load(exampleDocument(), null, false); break
         case 'export': if (!current.doc.exportSettings.directory || !window.desktop) setModal('export'); else await performExport(current.doc.exportSettings, setTask); break
@@ -263,6 +265,11 @@ export default function App() {
       }
       if (e.defaultPrevented || e.isComposing || isTextEditor(target) || target?.closest('select') || document.querySelector('[role="dialog"]') || menu || modal || recovery.length || busyRef.current) return
       const current = useEditor.getState()
+      if (!modifier && !e.shiftKey && e.altKey && (k === 'backspace' || k === 'delete')) {
+        e.preventDefault()
+        if (!e.repeat) actions.current('fill-foreground')
+        return
+      }
       if (document.querySelector('.frame-context-menu') && ['ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'Enter', ' '].includes(e.key)) return
       if (e.target instanceof HTMLInputElement && e.target.type === 'range' && k.startsWith('arrow')) return
       if (e.code === 'Space' && target?.matches('input[type="checkbox"], input[type="radio"]')) return
@@ -275,7 +282,11 @@ export default function App() {
       if (tool) { e.preventDefault(); current.set({ tool }) }
       else if (k === 'g') current.set({ grid: !current.grid })
       else if (k === '0') actions.current('fit')
-      else if (k === '[' || k === ']') current.set({ brushSize: Math.max(1, Math.min(32, current.brushSize + (k === '[' ? -1 : 1))) })
+      else if (k === '[' || k === ']') {
+        const step = k === '[' ? -1 : 1
+        if (current.tool === 'texture') current.set({ textureBrush: { ...current.textureBrush, size: textureSize(current.textureBrush.size + step) } })
+        else current.set({ brushSize: Math.max(1, Math.min(32, current.brushSize + step)) })
+      }
       else if (k === 'escape' && current.penPath.length) { e.preventDefault(); current.cancelPenPath() }
       else if (k === 'escape') { current.cancelFloating(); current.set({ selection: null, playing: false, referenceEditing: false }) }
       else if (k === 'enter' && current.tool === 'pen' && current.penPath.length) { e.preventDefault(); current.finishPenSelection() }
@@ -340,6 +351,7 @@ export default function App() {
         {[['new', t("新建画板"), '⌘N'], ['open', t("打开项目"), '⌘O'], ['import', t("导入图片"), '⌘⇧O'], ['sheet', t("导入动画图集"), ''], ['sequence', t("导入 PNG 序列"), ''], ['pivot', t("素材基准点"), ''], ['resize', t("画布尺寸"), ''], ['save', t("保存项目"), '⌘S'], ['save-as', t("另存为…"), '⌘⇧S'], ['example', t("打开示例动画"), ''], ['help', t("快捷键与 Godot 使用"), '']].map(([action, text, key]) => <button key={action} role="menuitem" tabIndex={-1} onClick={() => actions.current(action)}>{text}<span>{shortcutHint(key)}</span></button>)}
         <div className="menu-section">{t("编辑")}</div>
         {[['adjust', '调整颜色…'], ['grayscale', '灰度'], ['invert', '反相'], ['smoothing', '颜色平滑']].map(([action, text]) => <button key={action} role="menuitem" tabIndex={-1} onClick={() => actions.current(action)}>{t(text)}</button>)}
+        <button role="menuitem" tabIndex={-1} onClick={() => actions.current('fill-foreground')}>{t('前景色填充')}<span>{foregroundFillHint()}</span></button>
         <div className="menu-separator" role="separator" />
         <button role="menuitem" tabIndex={-1} onClick={() => actions.current('preferences')}>{t('偏好设置')}<span>{shortcutHint('⌘,')}</span></button>
         {recent.length > 0 && <><div className="menu-section">{t("最近项目")}</div>{recent.map(path => <button key={path} role="menuitem" tabIndex={-1} title={path} onClick={() => { closeMenu(); void loadFile(path) }}>{path.split(/[\\/]/).pop()}</button>)}</>}
@@ -364,7 +376,11 @@ export default function App() {
       <div className="help-keys">{[[t("画笔 / 橡皮 / 填充"), 'B / E / F'], [t("选区 / 移动 / 吸管"), 'M / K / I'], [t('魔法选取'), 'W'], [t("直线 / 矩形 / 椭圆"), 'L / R / O'], [t("拖动画布"), t("画布：按住空格拖动 / H / 中键")], [t("缩放 / 适应画布"), t("⌘ + 滚轮 / 0")], [t("位移 1px / 2px"), t("方向键 / Shift + 方向键")], [t("播放 / 暂停"), t('时间轴：空格')], [t('撤销 / 重做'), '⌘Z / ⌘⇧Z'], [t("确认 / 取消浮动选区"), 'Enter / Esc'], [t("上一帧 / 下一帧"), ', / .'], [t("保存 / 快速导出"), '⌘S / ⌘⇧E']].map(([label, key]) => <div key={label}><span>{label}</span><kbd>{shortcutHint(key)}</kbd></div>)}</div>
       <p>{t('钢笔：P 后单击添锚点，拖动拉出曲线；Enter 描边，点回起点闭合描边，Backspace 撤回锚点，Esc 取消路径。')}</p>
       <p>{t('路径选区：Shift+P，单击添锚点，拖动调整曲线；点回起点或 Enter 建立选区。')}</p>
-      <div className="help-keys"><div><span>{t('偏好设置')}</span><kbd>{shortcutHint('⌘,')}</kbd></div></div>
+      <div className="help-keys">
+        <div><span>{t('纹理画笔')}</span><kbd>T</kbd></div>
+        <div><span>{t('前景色填充')}</span><kbd>{foregroundFillHint()}</kbd></div>
+        <div><span>{t('偏好设置')}</span><kbd>{shortcutHint('⌘,')}</kbd></div>
+      </div>
       <p>{t('魔法选取：W 后点画布；连续同色选中相连区域，颜色范围选中同色像素。容差越大，包含的近似颜色越多。')}</p><p>{t('α 锁定透明像素：开启后只在已有像素上绘制，保留透明背景。')}</p>
       <p>{t('选中多帧后点「从选中帧建动作」，可命名为 idle、walk 等，再导出 Godot 动画。')}</p><p>{t("Godot 4：导出到项目目录，将 .tscn 拖入场景即可。也可把 .tres 指定到 AnimatedSprite2D 的 SpriteFrames。")}</p><p>{t('Godot：用「打开项目」选择 SpriteFrames .tres，或含单个 AnimatedSprite2D 的 .tscn。关联 PNG 必须保留在原项目中。')}</p><p className="subtle">{t("保存 .pxdoc 可继续编辑。图集 JSON 可还原动作；.aseprite 二进制文件不在支持范围。")}</p><div className="modal-footer"><button className="primary" onClick={close}>{t("知道了")}</button></div>
     </Modal>}
