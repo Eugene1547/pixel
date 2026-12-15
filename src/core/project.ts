@@ -1,6 +1,6 @@
 import { validateAdjustments } from './adjustment-layer'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { checkMemory, MAX_PIXELS_BYTES, validateSize } from './document'
+import { checkMemory, MAX_CANVAS_PIXELS, MAX_PIXELS_BYTES, validateSize } from './document'
 import { decodePNG, encodePNG } from './png'
 import type { PixelDocument, ReferenceImage } from '../shared/types'
 import { validatePivot } from './pivot'
@@ -31,7 +31,9 @@ export function deserializeProject(bytes: Uint8Array): PixelDocument {
   const files = unzipSync(bytes, { filter: file => {
     if (file.name !== 'manifest.json' && !/^contents\/[a-zA-Z0-9_-]+\.png$/.test(file.name) && !/^references\/[a-zA-Z0-9_-]+\.image$/.test(file.name)) throw new Error('项目容器包含无效路径。')
     budget += file.originalSize
-    if (file.originalSize > (file.name.startsWith('references/') ? MAX_REFERENCE_FILE_BYTES : 16 * 1024 * 1024) || budget > 300 * 1024 * 1024) throw new Error('项目解压尺寸超过安全预算。')
+    const entryLimit = file.name.startsWith('references/') ? MAX_REFERENCE_FILE_BYTES :
+      file.name === 'manifest.json' ? 16 * 1024 * 1024 : MAX_CANVAS_PIXELS * 4 + 2 * 1024 * 1024
+    if (file.originalSize > entryLimit || budget > 300 * 1024 * 1024) throw new Error('项目解压尺寸超过安全预算。')
     return true
   } })
   if (!files['manifest.json']) throw new Error('项目缺少 manifest.json。')

@@ -10,6 +10,8 @@ export const DEFAULT_PALETTE = [
 ]
 export const id = (): string => crypto.randomUUID()
 export const MAX_PIXELS_BYTES = 256 * 1024 * 1024
+export const MAX_CANVAS_DIMENSION = 16384
+export const MAX_CANVAS_PIXELS = 32 * 1024 * 1024
 
 export function createDocument(width = 32, height = 32, name = t('未命名素材')): PixelDocument {
   validateSize(width, height)
@@ -23,8 +25,9 @@ export function createDocument(width = 32, height = 32, name = t('未命名素�
 }
 
 export function validateSize(width: number, height: number): void {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 1024 || height > 1024)
-    throw new Error('画布尺寸需为 1–1024 的整数。')
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > MAX_CANVAS_DIMENSION || height > MAX_CANVAS_DIMENSION)
+    throw new Error(t('画布宽高需为 1–{0} 像素的整数。', [MAX_CANVAS_DIMENSION]))
+  if (width * height > MAX_CANVAS_PIXELS) throw new Error(t('画布总像素超过 {0}，请缩小尺寸。', [MAX_CANVAS_PIXELS]))
 }
 export function memoryBytes(doc: PixelDocument): number {
   return Object.values(doc.contents).reduce((sum, pixels) => sum + pixels.byteLength, 0)

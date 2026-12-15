@@ -1,5 +1,5 @@
 import type { PixelDocument, Point, Rect, Selection } from '../shared/types'
-import { checkMemory, detachPartialLinks, editablePixels } from './document'
+import { checkMemory, detachPartialLinks, editablePixels, MAX_CANVAS_DIMENSION, MAX_CANVAS_PIXELS, validateSize } from './document'
 import { blend, compositeFrame, cropPixels, flipPixels, resizePixels } from './pixels'
 import { flipSelection, selected } from './selection'
 
@@ -39,10 +39,15 @@ export function stretchRect(rect: Rect, handle: TransformHandle, delta: Point, k
     const ratio = rect.width / rect.height
     if (handle === 'n' || handle === 's' || (handle.length === 2 && Math.abs(height / rect.height - 1) > Math.abs(width / rect.width - 1))) width = height * ratio
     else height = width / ratio
-    const scale = Math.min(1024 / rect.width, 1024 / rect.height, Math.max(1 / Math.min(rect.width, rect.height), width / rect.width))
+    const scale = Math.min(MAX_CANVAS_DIMENSION / rect.width, MAX_CANVAS_DIMENSION / rect.height, Math.sqrt(MAX_CANVAS_PIXELS / (rect.width * rect.height)), Math.max(1 / Math.min(rect.width, rect.height), width / rect.width))
     width = rect.width * scale; height = rect.height * scale
   }
-  width = Math.max(1, Math.min(1024, Math.round(width))); height = Math.max(1, Math.min(1024, Math.round(height)))
+  width = Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.round(width)))
+  height = Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.round(height)))
+  if (width * height > MAX_CANVAS_PIXELS) {
+    if (handle === 'n' || handle === 's') height = Math.floor(MAX_CANVAS_PIXELS / width)
+    else width = Math.floor(MAX_CANVAS_PIXELS / height)
+  }
   return {
     x: Math.round(handle.includes('w') ? rect.x + rect.width - width : handle === 'n' || handle === 's' ? rect.x + (rect.width - width) / 2 : rect.x),
     y: Math.round(handle.includes('n') ? rect.y + rect.height - height : handle === 'e' || handle === 'w' ? rect.y + (rect.height - height) / 2 : rect.y),
@@ -73,8 +78,8 @@ function resizeMask(mask: Uint8Array | undefined, width: number, height: number,
   return result
 }
 export function resizeFloating(float: FloatingSelection, rect: Rect): FloatingSelection {
-  if (![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) || rect.width < 1 || rect.height < 1 || rect.width > 1024 || rect.height > 1024)
-    throw new Error('选区尺寸需为 1–1024 的整数。')
+  if (![rect.x, rect.y].every(Number.isInteger)) throw new Error('选区坐标无效。')
+  validateSize(rect.width, rect.height)
   const width = float.basisWidth ?? float.width, height = float.basisHeight ?? float.height
   const basisPixels = float.basisPixels ?? float.pixels, basisMask = float.basisMask ?? float.mask
   const sources = float.sources?.map(source => ({ ...source, pixels: resizePixels(source.basis, width, height, rect.width, rect.height, true) }))

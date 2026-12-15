@@ -16,7 +16,7 @@ import { PreferencesDialog } from './components/PreferencesDialog'
 import { adjustmentDefaults, type AdjustmentResult } from '../../core/color-adjustment'
 import { encodeProject, download, openFile, openGodot, openPNGSequence, readSequenceFiles, processCancelable, processDocument, readImage, type TaskProgress } from './services'
 import { sequenceSize } from '../../core/sequence-import'
-import { CanvasView } from './components/CanvasView'
+import { CanvasView, fittedZoom } from './components/CanvasView'
 import { SidePanel, Timeline, ToolOptions, ToolRail, toolKeys } from './components/Panels'
 import { SizeDialog, ImageImportDialog, ExportDialog, performExport } from './components/Dialogs'
 import { SheetDialog, SequenceDialog, PivotDialog } from './components/AnimationImportDialogs'
@@ -197,7 +197,7 @@ export default function App() {
         }
         case 'select-all': current.set({ selection: { x: 0, y: 0, width: current.doc.width, height: current.doc.height }, tool: 'selection' }); break
         case 'actual': current.set({ zoom: 1, pan: { x: 0, y: 0 } }); break
-        case 'fit': current.set({ zoom: Math.max(0.25, Math.min(64, Math.floor(Math.min((window.innerWidth - 420) / current.doc.width, (window.innerHeight - (current.timeline ? 400 : 240)) / current.doc.height) * 4) / 4)), pan: { x: 0, y: 0 } }); break
+        case 'fit': current.set({ zoom: fittedZoom(Math.min((window.innerWidth - 420) / current.doc.width, (window.innerHeight - (current.timeline ? 400 : 240)) / current.doc.height), 64), pan: { x: 0, y: 0 } }); break
         case 'help': setModal('help'); break
         case 'preferences': if (!document.querySelector('[role="dialog"]')) setModal('preferences'); break
       }

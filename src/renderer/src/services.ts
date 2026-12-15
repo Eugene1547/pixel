@@ -1,5 +1,6 @@
 import { t, errorText, getLocale } from '../../shared/i18n'
 import type { DialogFile, ImageSource, PixelDocument, ExportFile, ReferenceImage } from '../../shared/types'
+import { validateSize } from '../../core/document'
 import { decodePNG } from '../../core/png'
 import { MAX_REFERENCES, MAX_REFERENCE_BYTES, MAX_REFERENCE_FILE_BYTES, referenceMime, validateReferenceSource } from '../../core/reference'
 
@@ -113,10 +114,14 @@ export async function readReferenceImage(file: DialogFile): Promise<ReferenceIma
   } finally { bitmap.close() }
 }
 export async function readImage(file: DialogFile): Promise<ImageSource> {
-  if (file.bytes[0] === 137) return decodePNG(file.bytes, file.name)
+  if (file.bytes[0] === 137) {
+    const source = decodePNG(file.bytes, file.name)
+    validateSize(source.width, source.height)
+    return source
+  }
   const bitmap = await createImageBitmap(new Blob([file.bytes.slice().buffer]))
   try {
-    if (bitmap.width * bitmap.height > 32 * 1024 * 1024) throw new Error(t("原图过大，请缩小至 32M 像素以内。"))
+    validateSize(bitmap.width, bitmap.height)
     const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height
     const context = canvas.getContext('2d')!; context.drawImage(bitmap, 0, 0)
     return { name: file.name, width: bitmap.width, height: bitmap.height, pixels: context.getImageData(0, 0, bitmap.width, bitmap.height).data }

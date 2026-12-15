@@ -1,4 +1,4 @@
-import { createDocument, editablePixels, id, MAX_PIXELS_BYTES, validateSize } from './document'
+import { createDocument, editablePixels, id, MAX_CANVAS_PIXELS, MAX_PIXELS_BYTES, validateSize } from './document'
 import { resizePixels } from './pixels'
 import { decodePNG } from './png'
 import type { DialogFile, ImageSource, PixelDocument } from '../shared/types'
@@ -17,7 +17,7 @@ export function decodeSequence(files: DialogFile[], progress: (stage: string, va
     if (bytes > 300 * 1024 * 1024) throw new Error('PNG 序列文件总大小超过 300 MiB。')
     progress('正在读取 PNG 序列…', i / files.length)
     try {
-      const source = decodePNG(file.bytes, file.name, 1024 * 1024)
+      const source = decodePNG(file.bytes, file.name, Math.min(MAX_CANVAS_PIXELS, (MAX_PIXELS_BYTES - pixels) / 4))
       validateSize(source.width, source.height)
       pixels += source.pixels.byteLength
       if (pixels > MAX_PIXELS_BYTES) throw new Error('图集导入超过像素内存预算。')
@@ -37,6 +37,7 @@ export function sequenceSize(sources: ImageSource[]): { width: number; height: n
     if (source.pixels.length !== source.width * source.height * 4) throw new Error('图片像素数据与尺寸不匹配，请重新选择图片。')
     width = Math.max(width, source.width); height = Math.max(height, source.height)
   }
+  validateSize(width, height)
   if (sources.length * width * height * 4 > MAX_PIXELS_BYTES) throw new Error('图集导入超过像素内存预算。')
   return { width, height }
 }

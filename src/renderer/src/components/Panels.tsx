@@ -2,7 +2,7 @@ import { t } from '../../../shared/i18n'
 import { shortcutHint } from '../../../shared/shortcuts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pencil, Eraser, PaintBucket, Pipette, Scan, PenTool, WandSparkles, Move, Minus, Square, Circle, Hand, Plus, Trash2, Eye, EyeOff, Lock, LockOpen, Copy, Link2, Unlink, ChevronUp, ChevronDown, Layers, Download, Upload, ArrowDownToLine, SlidersHorizontal, Play, Pause, SkipBack, SkipForward, Ghost, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, FlipHorizontal2, FlipVertical2, RotateCw } from 'lucide-react'
-import { DEFAULT_PALETTE, contentReferences } from '../../../core/document'
+import { DEFAULT_PALETTE, contentReferences, MAX_CANVAS_DIMENSION } from '../../../core/document'
 import { compositeFrame } from '../../../core/pixels'
 import { extractPalette } from '../../../core/color'
 import { applyPalette, documentPalette, paletteFromSlots, paletteSlots } from '../../../shared/palette-library'
@@ -81,11 +81,11 @@ export function ToolOptions() {
 function SelectionSize() {
   const s = useEditor(), rect = s.floating ?? s.selection!
   const change = (axis: 'width' | 'height', value: number) => {
-    if (!Number.isInteger(value) || value < 1 || value > 1024 || value === rect[axis]) return
+    if (!Number.isInteger(value) || value < 1 || value > MAX_CANVAS_DIMENSION || value === rect[axis]) return
     const other = axis === 'width' ? 'height' : 'width'
-    s.resizeFloating({ ...rect, [axis]: value, [other]: s.transformAspect ? Math.max(1, Math.min(1024, Math.round(rect[other] * value / rect[axis]))) : rect[other] })
+    s.resizeFloating({ ...rect, [axis]: value, [other]: s.transformAspect ? Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.round(rect[other] * value / rect[axis]))) : rect[other] })
   }
-  return <div className="selection-size"><label className="inline-field">{t('宽')}<input aria-label={t('选区宽度')} type="number" min={1} max={1024} value={rect.width} onChange={event => change('width', +event.target.value)} /></label><label className="inline-field">{t('高')}<input aria-label={t('选区高度')} type="number" min={1} max={1024} value={rect.height} onChange={event => change('height', +event.target.value)} />px</label><IconButton icon={s.transformAspect ? Link2 : Unlink} active={s.transformAspect} label={t('保持比例')} onClick={() => s.set({ transformAspect: !s.transformAspect })} /></div>
+  return <div className="selection-size"><label className="inline-field">{t('宽')}<input aria-label={t('选区宽度')} type="number" min={1} max={MAX_CANVAS_DIMENSION} value={rect.width} onChange={event => change('width', +event.target.value)} /></label><label className="inline-field">{t('高')}<input aria-label={t('选区高度')} type="number" min={1} max={MAX_CANVAS_DIMENSION} value={rect.height} onChange={event => change('height', +event.target.value)} />px</label><IconButton icon={s.transformAspect ? Link2 : Unlink} active={s.transformAspect} label={t('保持比例')} onClick={() => s.set({ transformAspect: !s.transformAspect })} /></div>
 }
 export function SidePanel() {
   const s = useEditor(), [hex, setHex] = useState(s.color), [editingIndex, setEditingIndex] = useState<number | null>(null)

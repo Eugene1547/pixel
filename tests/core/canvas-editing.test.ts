@@ -97,7 +97,7 @@ describe('canvas size and editor history', () => {
     expect(useEditor.getState().resize(4, 4, false, .5, .5)).toBe(false)
     expect(useEditor.getState().doc).toBe(doc); expect(useEditor.getState().history).toHaveLength(0)
     doc.layers[0].locked = false
-    for (const width of [0, 1025, 1.5]) expect(useEditor.getState().resize(width, 4, false, .5, .5)).toBe(false)
+    for (const width of [0, 16385, 1.5]) expect(useEditor.getState().resize(width, 4, false, .5, .5)).toBe(false)
     doc.references![0].width = 32768
     expect(useEditor.getState().resize(4, 4, true, .5, .5)).toBe(false)
     expect(useEditor.getState().doc).toBe(doc)

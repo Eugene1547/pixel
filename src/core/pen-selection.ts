@@ -1,6 +1,7 @@
 import type { Point, Selection } from '../shared/types'
 import { selectionFromMask } from './selection'
 import { linePoints } from './pixels'
+import { MAX_CANVAS_DIMENSION, validateSize } from './document'
 
 export interface PenAnchor extends Point { incoming: Point; outgoing: Point }
 export const MAX_PEN_ANCHORS = 512
@@ -15,7 +16,7 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
 export function flattenPenPath(anchors: PenAnchor[], closed = true): Point[] {
   if (anchors.length < (closed ? 3 : 2) || anchors.length > MAX_PEN_ANCHORS)
     throw new Error(closed ? '钢笔选区需要 3–512 个锚点。' : '钢笔描边需要 2–512 个锚点。')
-  if (anchors.some(a => [a, a.incoming, a.outgoing].some(p => !p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > 8192 || Math.abs(p.y) > 8192)))
+  if (anchors.some(a => [a, a.incoming, a.outgoing].some(p => !p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > MAX_CANVAS_DIMENSION * 2 || Math.abs(p.y) > MAX_CANVAS_DIMENSION * 2)))
     throw new Error('钢笔路径坐标无效，请调整锚点或控制柄。')
   const points: Point[] = [{ x: anchors[0].x, y: anchors[0].y }]
   const flatten = (a: Point, b: Point, c: Point, d: Point, depth: number) => {
@@ -49,8 +50,7 @@ export function penStrokePoints(anchors: PenAnchor[], width: number, height: num
 }
 /** Even-odd scanline fill selects pixel centers, without antialiasing or feathering. */
 export function penSelection(anchors: PenAnchor[], width: number, height: number): Selection {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 1024 || height > 1024)
-    throw new Error('画布尺寸需为 1–1024 的整数。')
+  validateSize(width, height)
   const points = flattenPenPath(anchors), mask = new Uint8Array(width * height)
   const top = Math.max(0, Math.ceil(Math.min(...points.map(p => p.y)) - .5)), bottom = Math.min(height, Math.ceil(Math.max(...points.map(p => p.y)) - .5))
   for (let y = top; y < bottom; y++) {

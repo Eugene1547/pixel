@@ -758,7 +758,7 @@ for (const size of [[7, 5], [39, 35]]) test(`original layer import ${size.join('
   expect(undone.contents).toEqual(Object.fromEntries(Object.entries(imported.contents).filter(([id]) => id !== imported.cels[first][importedLayer])))
 })
 
-test('original import layouts fit both themes and locales; oversized images require conversion', async () => {
+test('original import layouts fit both themes and locales', async () => {
   const review = join(root, '.impeccable/review/image-import')
   await mkdir(review, { recursive: true })
   for (const locale of ['zh-CN', 'en']) {
@@ -795,19 +795,22 @@ test('original import layouts fit both themes and locales; oversized images requ
       }
     }
   }
-  await setLocale('zh-CN')
-  const pixels = new Uint8ClampedArray(1025 * 4); pixels.fill(255)
-  await writeFile(imagePath, encodePNG(pixels, 1025, 1))
+})
+
+test('large images import at original size and save as editable projects', async () => {
+  const width = 4200, height = 1100
+  const pixels = new Uint8ClampedArray(width * height * 4)
+  pixels.set([220, 70, 18, 255], pixels.length - 4)
+  await writeFile(imagePath, encodePNG(pixels, width, height))
   await page.getByRole('button', { name: '导入图片', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('最大支持 1024')
-  await expect(page.getByRole('dialog').getByRole('button', { name: '导入图片', exact: true })).toBeDisabled()
-  await page.screenshot({ path: join(review, 'light-zh-CN-1024-limit.png') })
-  await page.getByRole('button', { name: '转为像素图', exact: true }).click()
-  await expect(page.getByRole('button', { name: '应用像素图片', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: '转为像素图', exact: true }).click()
-  await expect(page.getByRole('button', { name: '应用像素图片', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: '原尺寸导入', exact: true }).click()
-  await expect(page.getByRole('dialog').getByRole('button', { name: '导入图片', exact: true })).toBeDisabled()
+  await page.getByRole('dialog').getByRole('button', { name: '导入图片', exact: true }).click()
+  await expect(page.getByRole('button', { name: '画布尺寸', exact: true })).toHaveText('4200 × 1100 px')
+  expect(parseFloat(await page.locator('.zoom-value').innerText())).toBeLessThan(25)
+  await page.getByRole('button', { name: /^保存项目/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: '项目已保存' })).toBeVisible()
+  const doc = deserializeProject(new Uint8Array(await readFile(projectPath)))
+  expect([doc.width, doc.height]).toEqual([width, height])
+  expect(Array.from(Object.values(doc.contents)[0].slice(-4))).toEqual([220, 70, 18, 255])
 })
 
 test('conversion cancellation, original colors, constrained palette and native clipboard', async () => {

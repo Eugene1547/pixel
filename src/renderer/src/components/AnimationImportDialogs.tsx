@@ -6,6 +6,7 @@ import { sequenceSize, sequencePixels, type SequenceSettings } from '../../../co
 import { compositeFrame } from '../../../core/pixels'
 import { useEditor } from '../store'
 import { openFile, processDocument, type TaskHandler } from '../services'
+import { MAX_CANVAS_DIMENSION } from '../../../core/document'
 import { Modal, NumberField, PixelPreview, Toggle } from './common'
 
 interface ImportProps { onClose: () => void; onBusy: TaskHandler }
@@ -65,7 +66,7 @@ export function SheetDialog({ source, onClose, onBusy }: ImportProps & { source:
       <div className="conversion-settings">
         <fieldset disabled={applying} className="import-fields">
           {!jsonName ? <>
-            <div className="field-row"><NumberField label={t('帧宽 px')} value={grid.width} onChange={width => patch({ width }, true)} /><NumberField label={t('帧高 px')} value={grid.height} onChange={height => patch({ height }, true)} /></div>
+            <div className="field-row"><NumberField label={t('帧宽 px')} value={grid.width} max={Math.min(source.width, MAX_CANVAS_DIMENSION)} onChange={width => patch({ width }, true)} /><NumberField label={t('帧高 px')} value={grid.height} max={Math.min(source.height, MAX_CANVAS_DIMENSION)} onChange={height => patch({ height }, true)} /></div>
             <div className="field-row"><NumberField label={t('起点 X')} min={0} max={source.width - 1} value={grid.offsetX} onChange={offsetX => patch({ offsetX }, true)} /><NumberField label={t('起点 Y')} min={0} max={source.height - 1} value={grid.offsetY} onChange={offsetY => patch({ offsetY }, true)} /></div>
             <div className="field-row"><NumberField label={t('帧间距 px')} min={0} max={32} value={grid.padding} onChange={padding => patch({ padding }, true)} /><NumberField label={t('默认帧时长 ms')} max={60000} value={grid.durationMs} onChange={durationMs => patch({ durationMs })} /></div>
             <NumberField label={t('导入帧数 · 0 为全部')} min={0} max={4096} value={grid.count} onChange={count => patch({ count }, true)} />
@@ -111,7 +112,7 @@ export function SequenceDialog({ sources, onClose, onBusy }: ImportProps & { sou
     <div className="conversion-layout animation-import-layout">
       <div className="animation-import-preview">
         <div className="source-info"><span>{sources[index].name}</span><span>{size.width} × {size.height} px</span></div>
-        <div className="sequence-stage"><PixelPreview pixels={pixels} width={size.width} height={size.height} scale={Math.max(0.25, Math.min(8, 380 / size.width, 240 / size.height))} /></div>
+        <div className="sequence-stage"><PixelPreview pixels={pixels} width={size.width} height={size.height} scale={Math.min(8, 380 / size.width, 240 / size.height)} /></div>
         <div className="sequence-list" role="group" aria-label={t('帧顺序')}>{sources.map((source, i) => <button key={i} aria-pressed={index === i} disabled={applying} onClick={() => setIndex(i)}><span>{i + 1}</span><span>{source.name}</span><span>{source.width} × {source.height}</span></button>)}</div>
         <p className="panel-note">{t('按文件名数字排序，例如 1、2、10。每张图片成为可独立编辑的一帧。')}</p>
       </div>

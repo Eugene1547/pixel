@@ -3,7 +3,7 @@ import { shortcutHint } from '../../../shared/shortcuts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FolderOpen, Check, ImageDown, Layers, Film, Link2, RefreshCw } from 'lucide-react'
 import type { ConversionSettings, ExportFile, ExportSettings, ImageSource, PixelDocument } from '../../../shared/types'
-import { createDocument } from '../../../core/document'
+import { createDocument, MAX_CANVAS_DIMENSION } from '../../../core/document'
 import { createImageDocument } from '../../../core/image-import'
 import { decodePNG } from '../../../core/png'
 import { exportFrameIds } from '../../../core/export'
@@ -17,7 +17,7 @@ export function SizeDialog({ mode, onClose }: { mode: 'new' | 'resize'; onClose:
   return <Modal title={mode === 'new' ? t("新建画板") : t("画布尺寸")} onClose={onClose}>
     {mode === 'new' && <label className="field"><span>{t("素材名称")}</span><input value={name} onChange={e => setName(e.target.value.slice(0, 80))} /></label>}
     <div className="size-presets">{[16, 24, 32, 48, 64, 128, 256].map(n => <button key={n} className={width === n && height === n ? 'active' : ''} onClick={() => { setWidth(n); setHeight(n) }}>{n}</button>)}</div>
-    <div className="field-row"><NumberField label={t("宽度 px")} value={width} onChange={setWidth} /><NumberField label={t("高度 px")} value={height} onChange={setHeight} /></div>
+    <div className="field-row"><NumberField label={t("宽度 px")} value={width} max={MAX_CANVAS_DIMENSION} onChange={setWidth} /><NumberField label={t("高度 px")} value={height} max={MAX_CANVAS_DIMENSION} onChange={setHeight} /></div>
     {mode === 'resize' && <><Toggle checked={resample} onChange={setResample}>{t("缩放内容 · 最近邻")}</Toggle>{!resample && <label className="field"><span>{t("原内容定位")}</span><select value={anchor} onChange={e => setAnchor(e.target.value)}>{[['0,0', '左上'], ['0.5,0', '上方'], ['1,0', '右上'], ['0,0.5', '左侧'], ['0.5,0.5', '中心'], ['1,0.5', '右侧'], ['0,1', '左下'], ['0.5,1', '下方'], ['1,1', '右下']].map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label>}
       <p className="subtle">{resample ? t('缩放所有帧与图层的像素内容。') : t('保留像素原大小，新增区域透明。所有帧与图层同时调整。')}</p>
       {cropping && <p className="size-crop-warning" role="status">{t('超出新画布的像素将被裁切，可撤销。')}</p>}
@@ -37,7 +37,7 @@ export function ImageImportDialog({ source, onClose }: { source: ImageSource; on
   const s = useEditor(), [target, setTarget] = useState<'new' | 'layer'>('new'), [ratio, setRatio] = useState(true), [background, setBackground] = useState('checker')
   const [mode, setMode] = useState<'original' | 'convert'>('original'), [applying, setApplying] = useState(false), applyingRef = useRef(false)
   const [settings, setSettings] = useState<ConversionSettings>({
-    width: 32, height: Math.max(1, Math.min(1024, Math.round(32 * source.height / source.width))), fit: 'contain', offsetX: 0, offsetY: 0, zoom: 1, sampling: 'nearest',
+    width: 32, height: Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.round(32 * source.height / source.width))), fit: 'contain', offsetX: 0, offsetY: 0, zoom: 1, sampling: 'nearest',
     colorMode: 'original', colorCount: 32, palette: s.doc.palette, dither: false, hardAlpha: false, alphaThreshold: 128
   })
   const [result, setResult] = useState<{ pixels: Uint8ClampedArray; palette: string[]; settings: ConversionSettings } | null>(null), [progress, setProgress] = useState(0), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -59,9 +59,9 @@ export function ImageImportDialog({ source, onClose }: { source: ImageSource; on
     }, 150)
     return () => { active = false; clearTimeout(timer); worker.terminate() }
   }, [source, settings, mode])
-  const dimension = (field: 'width' | 'height', value: number) => patch({ [field]: value, ...(ratio ? field === 'width' ? { height: Math.max(1, Math.min(1024, Math.round(value * source.height / source.width))) } : { width: Math.max(1, Math.min(1024, Math.round(value * source.width / source.height))) } : {}) })
-  const original = mode === 'original', tooLarge = source.width > 1024 || source.height > 1024
-  const ready = original ? !tooLarge : !!result && result.settings === settings && !busy && !error
+  const dimension = (field: 'width' | 'height', value: number) => patch({ [field]: value, ...(ratio ? field === 'width' ? { height: Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.round(value * source.height / source.width))) } : { width: Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.round(value * source.width / source.height))) } : {}) })
+  const original = mode === 'original'
+  const ready = original || !!result && result.settings === settings && !busy && !error
   const preview = original ? source : result ? { ...result, width: result.settings.width, height: result.settings.height } : null
   const apply = async () => {
     if (!ready || applyingRef.current) return
@@ -99,13 +99,13 @@ export function ImageImportDialog({ source, onClose }: { source: ImageSource; on
       {original ? <div className="image-import-details">
         <p>{t("保留原尺寸、颜色与透明度。")}</p>
         <p className="subtle">{target === 'new' ? t("按原图尺寸新建素材：{0} × {1} px。", [source.width, source.height]) : t("按 1:1 居中放入新图层，画板保持 {0} × {1} px。", [s.doc.width, s.doc.height])}</p>
-        {tooLarge ? <p className="error-text" role="alert">{t("原尺寸导入最大支持 1024 × 1024 px，请切换「转为像素图」缩小。")}</p> : target === 'layer' && (source.width > s.doc.width || source.height > s.doc.height) && <p className="subtle" role="status">{t("原图超出画板，边缘将裁切。完整保留请选择「新素材」。")}</p>}
+        {target === 'layer' && (source.width > s.doc.width || source.height > s.doc.height) && <p className="subtle" role="status">{t("原图超出画板，边缘将裁切。完整保留请选择「新素材」。")}</p>}
       </div> : <>
-      <div className="field-row"><NumberField label={t("目标宽 px")} value={settings.width} onChange={n => dimension('width', n)} /><NumberField label={t("目标高 px")} value={settings.height} onChange={n => dimension('height', n)} /></div>
+      <div className="field-row"><NumberField label={t("目标宽 px")} value={settings.width} max={MAX_CANVAS_DIMENSION} onChange={n => dimension('width', n)} /><NumberField label={t("目标高 px")} value={settings.height} max={MAX_CANVAS_DIMENSION} onChange={n => dimension('height', n)} /></div>
       <Toggle checked={ratio} onChange={setRatio}>{t("保持原图比例")}</Toggle>
       <label className="field"><span>{t("取景")}</span><select value={settings.fit} onChange={e => patch({ fit: e.target.value as 'contain' })}><option value="contain">{t("完整容纳 · 透明留边")}</option><option value="cover">{t("铺满画布 · 裁切")}</option></select></label>
       <label className="field"><span>{t("取景缩放 ")}{settings.zoom.toFixed(2)}×</span><input type="range" min={0.25} max={4} step={0.05} value={settings.zoom} onChange={e => patch({ zoom: +e.target.value })} /></label>
-      <div className="field-row"><NumberField label={t("水平偏移 px")} min={-1024} value={settings.offsetX} onChange={offsetX => patch({ offsetX })} /><NumberField label={t("垂直偏移 px")} min={-1024} value={settings.offsetY} onChange={offsetY => patch({ offsetY })} /></div>
+      <div className="field-row"><NumberField label={t("水平偏移 px")} min={-MAX_CANVAS_DIMENSION} max={MAX_CANVAS_DIMENSION} value={settings.offsetX} onChange={offsetX => patch({ offsetX })} /><NumberField label={t("垂直偏移 px")} min={-MAX_CANVAS_DIMENSION} max={MAX_CANVAS_DIMENSION} value={settings.offsetY} onChange={offsetY => patch({ offsetY })} /></div>
       <label className="field"><span>{t("采样方式")}</span><select value={settings.sampling} onChange={e => patch({ sampling: e.target.value as 'nearest' })}><option value="nearest">{t("最近邻 · 保留采样原色")}</option><option value="representative">{t("区域代表色")}</option></select></label>
       <label className="field"><span>{t("颜色模式")}</span><select value={settings.colorMode} onChange={e => patch({ colorMode: e.target.value as 'original' })}><option value="original">{t("保留原色")}</option><option value="palette" disabled={!s.doc.palette.length}>{t("映射到当前调色板")}</option><option value="extract">{t("从原图提取调色板")}</option></select></label>
       {settings.colorMode === 'extract' && <NumberField label={t("提取颜色数")} min={2} max={256} value={settings.colorCount} onChange={colorCount => patch({ colorCount })} />}

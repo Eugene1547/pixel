@@ -14,6 +14,12 @@ import { drawPenPath, usePenSelection } from './usePenSelection'
 
 interface Stroke { tool: Tool; panSource?: 'space' | 'tool' | 'middle'; start: Point; last: Point; points: Point[]; original: Uint8ClampedArray; preview?: Uint8ClampedArray; screen: Point; pan: Point; selectionGesture?: { base: Selection | null; mode: SelectionMode } }
 interface ReferenceGesture { id: string; start: Point; rect: Rect; corner?: ReferenceCorner; keepAspect: boolean }
+const MIN_ZOOM = .01
+
+export function fittedZoom(scale: number, max: number) {
+  return Math.max(MIN_ZOOM, Math.min(max, scale >= .25 ? Math.floor(scale * 4) / 4 : scale))
+}
+
 export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: File[]) => void; onResize: () => void }) {
   const theme = usePreferences(s => s.theme)
   const state = useEditor(), { doc, frameId, zoom, pan } = state
@@ -60,7 +66,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     }
   }, [])
   const origin = { x: Math.floor((size.width - doc.width * zoom) / 2 + pan.x), y: Math.floor((size.height - doc.height * zoom) / 2 + pan.y) }
-  const fit = () => state.set({ zoom: Math.max(0.25, Math.min(64, Math.floor(Math.min((size.width - 96) / doc.width, (size.height - 96) / doc.height) * 4) / 4)), pan: { x: 0, y: 0 } })
+  const fit = () => state.set({ zoom: fittedZoom(Math.min((size.width - 96) / doc.width, (size.height - 96) / doc.height), 64), pan: { x: 0, y: 0 } })
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }))
     observer.observe(host.current!); return () => observer.disconnect()
@@ -68,7 +74,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
   useEffect(() => {
     if (state.viewReady) return
     const node = host.current!
-    state.set({ viewReady: true, zoom: Math.max(0.25, Math.min(12, Math.floor(Math.min((node.clientWidth - 100) / doc.width, (node.clientHeight - 110) / doc.height) * 4) / 4)), pan: { x: 0, y: 0 } })
+    state.set({ viewReady: true, zoom: fittedZoom(Math.min((node.clientWidth - 100) / doc.width, (node.clientHeight - 110) / doc.height), 12), pan: { x: 0, y: 0 } })
   }, [state.activeSessionId, state.viewReady])
   useEffect(() => {
     const el = canvas.current!, dpr = window.devicePixelRatio || 1
@@ -314,7 +320,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
     </div>
       <canvas ref={canvas} tabIndex={0} aria-label={t("像素画布")} data-testid="editor-canvas" style={{ width: size.width, height: size.height, cursor: panning ? 'grabbing' : state.spacePan ? 'grab' : state.referenceEditing ? referenceCursor : state.tool === 'pen' ? pathSelectionCursor : state.tool === 'pen-draw' ? penCursor : (altPressed && canUseTool('eyedropper', state)) || state.tool === 'eyedropper' ? eyedropperCursor : state.tool === 'fill' ? fillCursor : state.tool === 'pan' ? 'grab' : state.tool === 'move' ? transformCursor : 'crosshair' }} onPointerEnter={e => setAltPressed(e.altKey)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { pen.cancel(); if (stroke.current?.selectionGesture) state.set({ selection: stroke.current.selectionGesture.base }); stroke.current = null; setPanning(false); referenceGesture.current = null; if (transformGesture.current) state.set({ floating: transformGesture.current.before }); transformGesture.current = null; state.set({ referencePreview: null }); setRevision(r => r + 1) }} onPointerLeave={() => { pen.leave(); setCursor(null) }} onContextMenu={e => e.preventDefault()} onWheel={e => {
       if (e.ctrlKey || e.metaKey) {
-        const next = Math.max(0.25, Math.min(64, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)))
+        const next = Math.max(MIN_ZOOM, Math.min(64, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)))
         state.set({ zoom: next })
       } else state.set({ pan: { x: pan.x - e.deltaX, y: pan.y - e.deltaY } })
     }} />
@@ -326,7 +332,7 @@ export function CanvasView({ onDropImage, onResize }: { onDropImage: (files: Fil
       <span className="coordinate">{cursor ? `${cursor.x}, ${cursor.y}` : '—'} px</span><span className="spacer" />
       <IconButton icon={Grid2X2} label={t("像素网格 · G")} active={state.grid} onClick={() => state.set({ grid: !state.grid })} />
       <IconButton icon={Repeat2} label={t("平铺预览")} active={state.tiled} onClick={() => state.set({ tiled: !state.tiled })} />
-      <span className="divider" /><IconButton icon={Minus} label={t("缩小")} onClick={() => state.set({ zoom: Math.max(0.25, zoom / 1.5) })} />
+      <span className="divider" /><IconButton icon={Minus} label={t("缩小")} onClick={() => state.set({ zoom: Math.max(MIN_ZOOM, zoom / 1.5) })} />
       <button className="zoom-value" onClick={() => state.set({ zoom: 1, pan: { x: 0, y: 0 } })} data-tooltip={t("恢复 100% 查看")}>{Math.round(zoom * 100)}%</button>
       <IconButton icon={Plus} label={t("放大")} onClick={() => state.set({ zoom: Math.min(64, zoom * 1.5) })} />
       <IconButton icon={Maximize} label={t("适应画布 · 0")} onClick={fit} />
